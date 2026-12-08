@@ -130,6 +130,31 @@ p
 
 We can now be **very confident** that we have **not missed** our recall target
 
+## Adjusted criterion and the speed-up a stop assumes
+
+A review applies the test many times,
+and each run of irrelevant documents is a further chance to stop below the target.
+With a ranking no better than random, `calculate_h0()` can therefore stop
+below the target more often than the confidence level allows.
+The [adjusted criterion page](https://pik-ecs.github.io/buscar/adjusted/)
+explains why and how the adjusted criterion corrects it.
+`calculate_h0_speedup()` gives the speed-up over random screening
+that a stop with `calculate_h0()` assumes, provisionally.
+`adjusted_run_h0()` tests the run of irrelevant documents since the last relevant one,
+and keeps its confidence level for any ranking at least as good as random.
+
+```{r adjusted}
+seen <- df$relevant[df$seen == 1]
+relevant <- sum(seen)
+run <- length(seen) - max(which(seen == 1))
+calculate_h0_speedup(relevant)
+p_adjusted <- adjusted_run_h0(nrow(df), length(seen), relevant, run)
+p_adjusted
+```
+
+The last relevant document came `r run` documents before the end of those screened.
+This run is too short for the adjusted criterion to stop: its adjusted p is `r p_adjusted`.
+
 ## Changing recall targets
 
 We can calculate the same stopping criteria for a different **recall target**, simply 
@@ -174,9 +199,8 @@ As well as making a plot, this will also return a dataframe with the p score aft
 
 ## Biased urns
 
-The stopping criteria, which is described in @callaghan_statistical_2020, assumes that the documents we have screened previously were drawn *at random* from the remaining records. This assumption is *conservative*, as the machine-learning process should make it more likely that we pick a relevant document than an irrelevant document.
-
-Being conservative, it is safe to use this stopping criteria (and evaluations show that it is wrong less than 5% of the time if the confidence level is set to 95%), but its conservative nature means that we will stop later than we strictly need to.
+The stopping criterion of @callaghan_statistical_2020 treats the documents screened as a random draw from those remaining;
+the section on the adjusted criterion describes what a stop assumes about the ranking.
 
 Biased urn theory offers us a more realistic set of assumptions, as it describes the probability distribution given a situation where we are more likely to select one type of item than another. We can implement this in buscarR, by setting the `bias` parameter of our functions. `bias` describes how much more likely it is to select a relevant than a non-relevant document.
 
