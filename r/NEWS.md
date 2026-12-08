@@ -1,3 +1,11 @@
+# buscarR (development version)
+
+* `irrelevant_run_h0()` computes the gap test, `adjusted_run_h0()` the adjusted criterion,
+  and `irrelevant_run_speedup()` and `calculate_h0_speedup()` the speed-up over random screening
+  that the gap test and `calculate_h0()` assume, the second provisionally,
+  matching buscarpy and the JS package.
+  <https://pik-ecs.github.io/buscar/adjusted/> explains them.
+
 # buscarR 0.1.1
 
 * `calculate_h0()` returns p = 0 when too few documents remain unscreened

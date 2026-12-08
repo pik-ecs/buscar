@@ -59,3 +59,9 @@ If the p score is below 1 minus your confidence level, you can reject
 the null hypothesis that the target has been missed, and stop screening.
 `vignette("stopping-criteria")` contains more examples, explanations,
 and additional functions.
+
+`adjusted_run_h0()` computes the adjusted criterion, and
+`irrelevant_run_speedup()` and `calculate_h0_speedup()` give the
+speed-up over random screening that the gap test (`irrelevant_run_h0()`)
+and `calculate_h0()` assume, the second provisionally.
+<https://pik-ecs.github.io/buscar/adjusted/> explains both.
