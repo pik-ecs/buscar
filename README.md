@@ -67,6 +67,8 @@ which checks that the built version matches the tag, publishes to PyPI and creat
 hatch-vcs reads the version from the latest `buscarpy-v` tag and ignores the other packages' tags.
 `.github/workflows/buscarR-check.yml` runs R CMD check on buscarR
 and fails when roxygen2 would change `man/` or `NAMESPACE`.
+The installation section of `r/README.Rmd` names the latest `buscarR-v` tag,
+so the pull request of a buscarR release changes it and knits `r/README.md` again.
 `.git-blame-ignore-revs` lists formatting-only commits for `git blame` and GitHub.
 
 Read the Docs builds the documentation of buscarpy with `py/.readthedocs.yaml`
