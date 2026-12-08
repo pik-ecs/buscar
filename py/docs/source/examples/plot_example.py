@@ -72,7 +72,7 @@ ax.plot(labels.cumsum())
 # document in a row, we ask how likely it would be to observe that by random sampling,
 # if there were 6 relevant documents remaining.
 #
-# We can calculate this using the buscarR package, by passing a list of 1s and 0s
+# We can calculate this using the buscarpy package, by passing a list of 1s and 0s
 # to our `calculate_h0` function, along with the total number of documents in
 # in the dataset. The list of 1s and 0s represents INCLUDE and EXCLUDE decisions
 # by human screeners, and should be in the order in which the documents were
@@ -103,6 +103,32 @@ calculate_h0(seen_documents, N)
 
 # %%
 # We can now be **very confident** that we have **not missed** our recall target
+
+# %%
+# Adjusted criterion and the speed-up a stop assumes
+# --------------------------------------------------
+#
+# A review applies the test many times,
+# and each run of irrelevant documents is a further chance to stop below the target.
+# With a ranking no better than random, `calculate_h0` can therefore stop
+# below the target more often than the confidence level allows.
+# The `adjusted criterion page <https://pik-ecs.github.io/buscar/adjusted/>`_
+# explains why and how the adjusted criterion corrects it.
+# `calculate_h0_speedup` gives the speed-up over random screening
+# that a stop with `calculate_h0` assumes, provisionally.
+# `adjusted_run_h0` tests the run of irrelevant documents since the last relevant one,
+# and keeps its confidence level for any ranking at least as good as random.
+
+from buscarpy import adjusted_run_h0, calculate_h0_speedup
+
+relevant = int(seen_documents.sum())
+run = len(seen_documents) - 1 - int(seen_documents.nonzero()[0].max())
+print(calculate_h0_speedup(relevant))
+print(adjusted_run_h0(N, len(seen_documents), relevant, run))
+
+# %%
+# The adjusted p is below 0.05,
+# so the adjusted criterion stops at a 95% confidence level as well.
 
 # %%
 # Changing recall targets
@@ -149,17 +175,10 @@ plot_retrospective_h0(seen_documents, h0)
 # Biased urns
 # ------------------------
 #
-# The stopping criteria, which is described in
+# The stopping criterion of
 # `Callaghan and Müller-Hansen, 2020 <https://doi.org/10.1186/s13643-020-01521-4>`_
-# assumes that the documents we have screened previously were drawn *at random*
-# from the remaining records. This assumption is *conservative*, as the
-# machine-learning process should make it more likely that we pick a relevant
-# document than an irrelevant document.
-#
-# Being conservative, it is safe to use this stopping criteria (and evaluations
-# show that it is wrong less than 5% of the time if the confidence level is set
-# to 95%), but its conservative nature means that we will stop later than we
-# strictly need to.
+# treats the documents screened as a random draw from those remaining;
+# the section on the adjusted criterion describes what a stop assumes about the ranking.
 #
 # Biased urn theory offers us a more realistic set of assumptions, as it
 # describes the probability distribution given a situation where we are more
