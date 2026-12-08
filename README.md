@@ -52,8 +52,8 @@ and each package releases patch versions on its own.
 
 | Minor version | Criteria |
 | --- | --- |
-| 0.1 | The original criterion (Callaghan and Müller-Hansen 2020). The JS package and the site also offer the exact criterion as early work. |
-| 0.2 | The original and the exact criterion in every package (planned). |
+| 0.1 | The original criterion (Callaghan and Müller-Hansen 2020). The JS package and the site also offer the adjusted criterion and the speed-up over random screening that the original assumes, as early work. |
+| 0.2 | The original and the adjusted criterion in every package (planned). |
 
 `spec/conformance.json` holds buscarpy's values for a set of label sequences and runs of irrelevant records.
 `mise run conformance` writes it with `py/tests/make_conformance.py`,

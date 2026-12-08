@@ -1,5 +1,6 @@
 // Small multiples of the records saved by number of records and prevalence,
 // from calibration/savings.csv, written by stopping_sim.savings.
+import { calculateH0Speedup } from "../buscar/index.mjs";
 import { textWidth, widthOf } from "../chart.mjs";
 
 const fmt = (x) => x.toLocaleString("en-GB", { maximumFractionDigits: 0 });
@@ -36,7 +37,7 @@ const measuresFor = (log) => [SHARE, log ? SAVED_LOG : SAVED];
 const recordTicks = (log) =>
   log ? [1000, 3000, 10000, 50000] : [0, 10000, 20000, 30000, 40000, 50000];
 
-/** Rows of savings.csv as objects of numbers, with the test ("original" or "exact") as text. */
+/** Rows of savings.csv as objects of numbers, with the test ("original" or "adjusted") as text. */
 export function parseSavings(text) {
   const [head, ...lines] = text.trim().split("\n");
   const keys = head.split(",");
@@ -46,6 +47,13 @@ export function parseSavings(text) {
     ),
   );
 }
+
+/**
+ * Speed-up over random screening that the original criterion assumes at the median stop of a row,
+ * after the median number of relevant records found. Provisional.
+ */
+export const rowSpeedup = (row) =>
+  calculateH0Speedup(Math.round(row.recall_q50 * row.relevant), row.recall_target, row.confidence);
 
 /**
  * Rows of one test at one recall target and confidence level by prevalence,
@@ -97,11 +105,11 @@ export function nearest(rows, n, log = true) {
  * with a dashed line at N records, and a readout of the values under the pointer.
  * With `log`, the number of records in the review and the number saved are on log scales.
  * With `original`, the rows of the original criterion at the same setting, series holds the
- * exact criterion: it is drawn in its own colour over the original, which is faded.
+ * adjusted criterion: it is drawn in its own colour over the original, which is faded.
  * Wide figures have one column per prevalence, narrow ones one row per prevalence.
  */
 export function drawSavings(svg, readout, series, N, original = null, log = false) {
-  const colour = original ? "var(--exact)" : "var(--accent)";
+  const colour = original ? "var(--adjusted)" : "var(--accent)";
   const MEASURES = measuresFor(log);
   const W = widthOf(svg);
   const wide = W >= 560;
@@ -267,10 +275,12 @@ export function drawSavings(svg, readout, series, N, original = null, log = fals
       `median ${fmt(at.saved_q50)} records saved (${pct(at.saved_share_q50)}), ` +
       `and ${fmt(at.saved_q05)}–${fmt(at.saved_q95)} ` +
       `(${pct(at.saved_share_q05)}–${pct(at.saved_share_q95)}) between the 5th and 95th percentiles`;
+    const assumes = (at) =>
+      `assuming a median speed-up over random screening of ${rowSpeedup(at).toFixed(2)}× (provisional)`;
     readout.textContent = base
-      ? `${fmt(row.records)} records with ${pct(p)} relevant: with the exact criterion, ${saved(row)}; ` +
-        `with the original, median ${fmt(base.saved_q50)} (${pct(base.saved_share_q50)}).`
-      : `${fmt(row.records)} records with ${pct(p)} relevant: ${saved(row)}.`;
+      ? `${fmt(row.records)} records with ${pct(p)} relevant: with the adjusted criterion, ${saved(row)}; ` +
+        `with the original, median ${fmt(base.saved_q50)} (${pct(base.saved_share_q50)}), ${assumes(base)}.`
+      : `${fmt(row.records)} records with ${pct(p)} relevant: ${saved(row)}, ${assumes(row)}.`;
   };
   svg.onpointermove = show;
   svg.onpointerdown = show;

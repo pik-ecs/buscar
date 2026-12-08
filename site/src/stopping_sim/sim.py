@@ -13,14 +13,14 @@ from dataclasses import dataclass
 from stopping_sim.theory import (
     Mixture,
     Roc,
-    exact_log_p,
+    adjusted_log_p,
     hypergeom_logcdf,
     round_half_up,
 )
 
 # Tests that stop a simulated review: buscar's criterion as buscarpy computes it,
-# and the exact test on the run of irrelevant records.
-TESTS = ("original", "exact")
+# and the adjusted criterion on the run of irrelevant records.
+TESTS = ("original", "adjusted")
 
 
 def sample_relevant_positions(
@@ -146,13 +146,13 @@ def rejects(
 ) -> bool:
     """Whether the test rejects the null hypothesis after the first n records.
 
-    "original" is `min_log_p` below log(alpha); "exact" is `run_log_p`,
-    adjusted by `theory.exact_log_p`, below log(alpha).
+    "original" is `min_log_p` below log(alpha); "adjusted" is `run_log_p`,
+    adjusted by `theory.adjusted_log_p`, below log(alpha).
     """
-    if test == "exact":
+    if test == "adjusted":
         r = bisect.bisect_left(positions, n)
         K = math.floor(r / tau + 1) - r
-        return exact_log_p(run_log_p(positions, n, N, tau), K) < math.log(alpha)
+        return adjusted_log_p(run_log_p(positions, n, N, tau), K) < math.log(alpha)
     if test != "original":
         raise ValueError(f"unknown test {test!r}")
     log_alpha = math.log(alpha)

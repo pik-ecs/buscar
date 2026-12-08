@@ -1,12 +1,12 @@
 // Monte Carlo simulation of prioritised screening stopped with the buscar criterion
-// or its exact test.
+// or its adjusted criterion.
 // Mirrors src/stopping_sim/sim.py; random streams differ between the two.
 import { hypergeomLogcdf } from "../buscar/hypergeom.mjs";
-import { exactLogP } from "./calc.mjs";
+import { adjustedLogP } from "./calc.mjs";
 
 // Tests that stop a simulated review: buscar's criterion as buscarpy computes it,
-// and the exact test on the run of irrelevant records.
-export const TESTS = ["original", "exact"];
+// and the adjusted criterion on the run of irrelevant records.
+export const TESTS = ["original", "adjusted"];
 
 // Seeded uniform generator on [0, 1) (sfc32 seeded by splitmix32).
 export function makeRng(seed) {
@@ -193,12 +193,12 @@ export function runLogP(positions, n, N, tau) {
 }
 
 // Whether the test rejects the null hypothesis after the first n records: "original" when
-// minLogP is below log alpha, "exact" when runLogP, adjusted by exactLogP, is below log alpha.
+// minLogP is below log alpha, "adjusted" when runLogP, adjusted by adjustedLogP, is below log alpha.
 export function rejects(positions, n, N, tau, alpha, test) {
-  if (test === "exact") {
+  if (test === "adjusted") {
     const r = countBelow(positions, n);
     const K = Math.floor(r / tau + 1) - r;
-    return exactLogP(runLogP(positions, n, N, tau), K) < Math.log(alpha);
+    return adjustedLogP(runLogP(positions, n, N, tau), K) < Math.log(alpha);
   }
   if (test !== "original") throw new RangeError(`unknown test ${test}`);
   const logAlpha = Math.log(alpha);

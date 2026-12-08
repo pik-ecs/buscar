@@ -1,6 +1,7 @@
-// Logic of the check page: input validation, the test on the run of irrelevant records
-// with the original or the exact criterion's p, and the sentences that report it.
-import { exactRunH0, irrelevantRunH0 } from "../buscar/index.mjs";
+// Logic of the check page: input validation, the gap test on the run of irrelevant records
+// with the original or the adjusted criterion's p, the speed-up over random screening each
+// assumes, and the sentences that report them.
+import { adjustedRunH0, irrelevantRunH0, irrelevantRunSpeedup } from "../buscar/index.mjs";
 
 export const CITATION =
   "Callaghan, M. W. and Müller-Hansen, F. (2020). " +
@@ -72,18 +73,18 @@ export function validate(v) {
 /** Significance level for a confidence level in percent, without floating-point noise. */
 export const alphaOf = (conf) => Number((1 - conf / 100).toFixed(10));
 
-/** Name of the criterion's p: "p" for the original criterion, "adjusted p" for the exact one. */
-export const pName = (test) => (test === "exact" ? "adjusted p" : "p");
+/** Name of the criterion's p: "p" for the original criterion, "adjusted p" for the adjusted one. */
+export const pName = (test) => (test === "adjusted" ? "adjusted p" : "p");
 
 /**
  * The criterion's p at a recall target, as a share: `irrelevantRunH0` for the original
- * criterion, and `exactRunH0` for the exact one.
+ * criterion, and `adjustedRunH0` for the adjusted one.
  * @param {Inputs} v
  * @param {number} recallTarget
- * @param {"original" | "exact"} test
+ * @param {"original" | "adjusted"} test
  */
 export const pAt = (v, recallTarget, test) =>
-  (test === "exact" ? exactRunH0 : irrelevantRunH0)(
+  (test === "adjusted" ? adjustedRunH0 : irrelevantRunH0)(
     v.N,
     v.screened,
     v.relevant,
@@ -101,7 +102,7 @@ export const missedUnderH0 = (relevant, recallTarget) =>
 /**
  * The test on the run of irrelevant records for valid inputs.
  * @param {Inputs} v
- * @param {"original" | "exact"} [test]
+ * @param {"original" | "adjusted"} [test]
  */
 export function runTest(v, test = "original") {
   const recallTarget = v.tau / 100;
@@ -117,7 +118,7 @@ export function runTest(v, test = "original") {
  * Number of further records that, all irrelevant, would bring the criterion's p below alpha.
  * Returns 0 when it is below alpha already.
  * @param {Inputs} v
- * @param {"original" | "exact"} [test]
+ * @param {"original" | "adjusted"} [test]
  */
 export function furtherRecords(v, test = "original") {
   const { alpha } = runTest(v, test);
@@ -147,7 +148,7 @@ export const pValue = (p) => pText(p).replace(/^p = /, "").replace(/^p /, "");
 /**
  * The verdict on the recall target set in advance, for valid inputs.
  * @param {Inputs} v
- * @param {"original" | "exact"} [test]
+ * @param {"original" | "adjusted"} [test]
  */
 export function verdictSentence(v, test = "original") {
   const { p, alpha, stop } = runTest(v, test);
@@ -160,19 +161,50 @@ export function verdictSentence(v, test = "original") {
 }
 
 /**
- * Sentence on how the exact criterion adjusts p, for valid inputs.
+ * Sentence on how the adjusted criterion adjusts p, for valid inputs.
  * @param {Inputs} v
  */
 export function adjustmentSentence(v) {
-  const { p, raw, alpha, missed } = runTest(v, "exact");
+  const { p, raw, alpha, missed } = runTest(v, "adjusted");
   return (
     `Each relevant record found starts a new run of irrelevant records, ` +
     `and each run is a further chance to stop below the target. ` +
-    `The exact criterion adjusts p to p / (1 − p^(1/${fmt(missed)})), capped at 1, ` +
+    `The adjusted criterion raises p to p / (1 − p^(1/${fmt(missed)})), capped at 1, ` +
     `where ${fmt(missed)} is the number of relevant records missed under the null hypothesis, ` +
     `which turns ${pText(raw)} into ${pText(p, "adjusted p")}. ` +
     `With the adjusted p tested at ${fmt(alpha)}, the chances that the runs of a screening stop ` +
     `below the target sum to at most ${fmt(alpha)}.`
+  );
+}
+
+/**
+ * Speed-up over random screening that the criterion assumes, for valid inputs:
+ * `irrelevantRunSpeedup` at the relevant records found for the original criterion,
+ * and 1 for the adjusted one.
+ * @param {Inputs} v
+ * @param {"original" | "adjusted"} [test]
+ */
+export const speedup = (v, test = "original") =>
+  test === "adjusted" ? 1 : irrelevantRunSpeedup(v.relevant, v.tau / 100, v.conf / 100);
+
+/** A speed-up as text with two decimals and a times sign: "1.26×". */
+export const speedupText = (x) => `${x.toFixed(2)}×`;
+
+/**
+ * Sentence on the condition under which the criterion stops below the target with a chance
+ * of at most alpha, for valid inputs, in the present tense or, with `past`, in the past tense.
+ * @param {Inputs} v
+ * @param {"original" | "adjusted"} [test]
+ * @param {boolean} [past]
+ */
+export function conditionSentence(v, test = "original", past = false) {
+  const was = past ? "was" : "is";
+  const likely =
+    test === "adjusted" ? "as likely" : `${speedup(v, test).toFixed(2)} times as likely`;
+  return (
+    `The test stops below the target recall with a chance of at most ${fmt(alphaOf(v.conf))} ` +
+    `if, until ${fmt(v.tau)}% recall ${was} reached, each record screened ${was} at least ${likely} ` +
+    `to be relevant as a record drawn at random from those not yet screened.`
   );
 }
 
@@ -208,13 +240,13 @@ export function urnSentence(v) {
  * With `source`, it ends with the calculator's version and the address of the page
  * with the inputs.
  * @param {Inputs} v
- * @param {"original" | "exact"} [test]
+ * @param {"original" | "adjusted"} [test]
  * @param {{ version: string, url: string } | null} [source]
  */
 export function methodsSentence(v, test = "original", source = null) {
   const { p, stop, missed } = runTest(v, test);
-  const exact =
-    test === "exact"
+  const adjusted =
+    test === "adjusted"
       ? `Because each relevant record found starts a new run, we adjusted p to ` +
         `p / (1 − p^(1/${fmt(missed)})), capped at 1, ` +
         `for the ${fmt(missed)} relevant record${missed === 1 ? "" : "s"} missed under the null hypothesis. `
@@ -224,9 +256,10 @@ export function methodsSentence(v, test = "original", source = null) {
     `the last ${fmt(v.run)} of them irrelevant, we tested whether we had missed our recall target ` +
     `with the buscar stopping criterion (Callaghan and Müller-Hansen 2020), ` +
     `applied to the irrelevant records screened since the last relevant one. ` +
-    exact +
+    adjusted +
     `With ${pText(p, pName(test))}, we ${stop ? "rejected" : "could not reject"} the null hypothesis ` +
-    `that recall was below ${fmt(v.tau)}%, at a confidence level of ${fmt(v.conf)}%.` +
+    `that recall was below ${fmt(v.tau)}%, at a confidence level of ${fmt(v.conf)}%. ` +
+    conditionSentence(v, test, true) +
     (source
       ? ` We computed ${pName(test)} with version ${source.version} of the buscar calculator ` +
         `(${source.url}).`
@@ -241,7 +274,7 @@ export const curveStart = (tau) => Math.max(0, Math.min(80, Math.floor((tau - 5)
  * The criterion's p for recall targets from `from` to 100% in steps of 0.1%, with the same counts.
  * @param {Inputs} v
  * @param {number} from
- * @param {"original" | "exact"} [test]
+ * @param {"original" | "adjusted"} [test]
  * @returns {[number, number][]} Recall target in percent and p.
  */
 export function pCurve(v, from, test = "original") {

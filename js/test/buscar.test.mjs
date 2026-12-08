@@ -5,9 +5,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+  adjustedRunH0,
+  CALCULATE_H0_MULTIPLIER,
   calculateH0,
-  exactRunH0,
+  calculateH0Speedup,
   irrelevantRunH0,
+  irrelevantRunSpeedup,
   recallFrontier,
   retrospectiveH0,
 } from "../src/index.mjs";
@@ -82,7 +85,7 @@ test("irrelevantRunH0 is the run's term of calculateH0", () => {
   assert.equal(irrelevantRunH0(500, 100, 10, 0), 1);
 });
 
-test("exactRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
+test("adjustedRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
   for (const [N, screened, relevant, run] of [
     [2000, 1400, 60, 1017],
     [2000, 1000, 95, 700],
@@ -93,14 +96,66 @@ test("exactRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
       const K = Math.floor(relevant / t + 1 - relevant);
       const p = irrelevantRunH0(N, screened, relevant, run, t);
       const msg = `relevant=${relevant} run=${run} target=${t}`;
-      close(exactRunH0(N, screened, relevant, run, t), Math.min(1, p / (1 - p ** (1 / K))), msg);
-      assert.ok(exactRunH0(N, screened, relevant, run, t) >= p, msg);
+      close(adjustedRunH0(N, screened, relevant, run, t), Math.min(1, p / (1 - p ** (1 / K))), msg);
+      assert.ok(adjustedRunH0(N, screened, relevant, run, t) >= p, msg);
     }
   }
-  assert.equal(exactRunH0(500, 100, 10, 0), 1);
-  assert.equal(exactRunH0(100, 99, 10, 0, 0.5), 0);
+  assert.equal(adjustedRunH0(500, 100, 10, 0), 1);
+  assert.equal(adjustedRunH0(100, 99, 10, 0, 0.5), 0);
   // The README's example: 4 relevant records missed under h0.
-  close(exactRunH0(2000, 1400, 60, 1017, 0.95), 0.029923457956381, "README example");
+  close(adjustedRunH0(2000, 1400, 60, 1017, 0.95), 0.029923457956381, "README example");
+});
+
+// ln a(K) / ln alpha from research/erratum (scipy's brentq for a(K)), by setting and relevant records found.
+const SPEEDUPS = {
+  0.95: {
+    0: 1.0162865569130282,
+    20: 1.0744871473609634,
+    100: 1.2551458397175077,
+    500: 1.6052314798290674,
+    2000: 1.9728848277488007,
+  },
+  0.9: {
+    0: 1.0413926851582251,
+    20: 1.2168132685997357,
+    100: 1.582007745495255,
+    500: 2.0852912613981083,
+    2000: 2.5802069988736247,
+  },
+  0.99: {
+    0: 1.0021606868913215,
+    20: 1.0021606868913215,
+    100: 1.021705686457112,
+    500: 1.1195828288398806,
+    2000: 1.3023882769617958,
+  },
+};
+
+test("irrelevantRunSpeedup matches the erratum's values", () => {
+  for (const [level, byRelevant] of Object.entries(SPEEDUPS)) {
+    for (const [relevant, speedup] of Object.entries(byRelevant)) {
+      const msg = `level=${level} relevant=${relevant}`;
+      close(irrelevantRunSpeedup(Number(relevant), Number(level), Number(level)), speedup, msg);
+      close(
+        calculateH0Speedup(Number(relevant), Number(level), Number(level)),
+        CALCULATE_H0_MULTIPLIER * speedup,
+        msg,
+      );
+    }
+  }
+});
+
+test("irrelevantRunSpeedup turns alpha into the adjusted criterion's threshold", () => {
+  // With p = alpha^(1/speedup), the adjusted p equals alpha.
+  for (const [relevant, t] of [
+    [60, 0.95],
+    [95, 0.95],
+    [400, 0.9],
+  ]) {
+    const K = Math.floor(relevant / t + 1 - relevant);
+    const p = 0.05 ** irrelevantRunSpeedup(relevant, t, 0.95);
+    close(p / (1 - p ** (1 / K)), 0.05, `relevant=${relevant} target=${t}`);
+  }
 });
 
 test("labels may be booleans or a typed array", () => {
@@ -120,6 +175,8 @@ test("invalid arguments throw", () => {
   assert.throws(() => retrospectiveH0([1, 0], 10, 0.95, 1, 0), RangeError);
   assert.throws(() => irrelevantRunH0(100, 50, 10, 41), RangeError);
   assert.throws(() => irrelevantRunH0(100, 101, 10, 5), RangeError);
-  assert.throws(() => exactRunH0(100, 50, 10, 41), RangeError);
-  assert.throws(() => exactRunH0(100, 50, 10, 5, 0), RangeError);
+  assert.throws(() => adjustedRunH0(100, 50, 10, 41), RangeError);
+  assert.throws(() => adjustedRunH0(100, 50, 10, 5, 0), RangeError);
+  assert.throws(() => irrelevantRunSpeedup(-1), RangeError);
+  assert.throws(() => irrelevantRunSpeedup(10, 0.95, 1), RangeError);
 });

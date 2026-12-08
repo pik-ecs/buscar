@@ -70,21 +70,21 @@ def test_stop_point_checks_from_the_end_of_the_sample():
     assert (run.screened - 300) % 7 == 0 or run.screened == 1000
 
 
-def test_exact_log_p_adjusts_p():
+def test_adjusted_log_p_adjusts_p():
     for K in (1, 2, 6, 53, 1000):
         for p in (1e-300, 1e-8, 0.001, 0.02, 0.3):
             adjusted = min(1.0, p / (1 - p ** (1 / K)))
             assert math.isclose(
-                math.exp(theory.exact_log_p(math.log(p), K)), adjusted, rel_tol=1e-9
+                math.exp(theory.adjusted_log_p(math.log(p), K)), adjusted, rel_tol=1e-9
             )
-        assert theory.exact_log_p(-math.inf, K) == -math.inf
-        assert theory.exact_log_p(0.0, K) == 0.0
-        assert theory.exact_log_p(math.log(0.9), K) == 0.0
+        assert theory.adjusted_log_p(-math.inf, K) == -math.inf
+        assert theory.adjusted_log_p(0.0, K) == 0.0
+        assert theory.adjusted_log_p(math.log(0.9), K) == 0.0
     # One record missed under h0: p / (1 - p).
-    assert math.isclose(math.exp(theory.exact_log_p(math.log(0.04), 1)), 0.04 / 0.96)
+    assert math.isclose(math.exp(theory.adjusted_log_p(math.log(0.04), 1)), 0.04 / 0.96)
 
 
-def test_exact_log_p_is_alpha_at_the_level_split():
+def test_adjusted_log_p_is_alpha_at_the_level_split():
     # The adjusted p is alpha where p solves p = alpha (1 - p^(1/K)).
     for alpha in (0.01, 0.05, 0.1):
         for K in (1, 6, 53, 1000):
@@ -93,11 +93,11 @@ def test_exact_log_p_is_alpha_at_the_level_split():
                 mid = (lo + hi) / 2
                 lo, hi = (mid, hi) if mid < alpha * (1 - mid ** (1 / K)) else (lo, mid)
             assert math.isclose(
-                theory.exact_log_p(math.log(lo), K), math.log(alpha), rel_tol=1e-9
+                theory.adjusted_log_p(math.log(lo), K), math.log(alpha), rel_tol=1e-9
             )
 
 
-def test_exact_test_never_stops_before_run_test():
+def test_adjusted_test_never_stops_before_run_test():
     rng = random.Random(4)
     for _ in range(100):
         N = rng.randint(200, 3000)
@@ -110,19 +110,19 @@ def test_exact_test_never_stops_before_run_test():
             r = bisect.bisect_left(positions, n)
             K = math.floor(r / tau + 1) - r
             log_p = sim.run_log_p(positions, n, N, tau)
-            assert sim.rejects(positions, n, N, tau, alpha, "exact") == (
-                theory.exact_log_p(log_p, K) < math.log(alpha)
+            assert sim.rejects(positions, n, N, tau, alpha, "adjusted") == (
+                theory.adjusted_log_p(log_p, K) < math.log(alpha)
             )
-            if sim.rejects(positions, n, N, tau, alpha, "exact"):
+            if sim.rejects(positions, n, N, tau, alpha, "adjusted"):
                 assert log_p < math.log(alpha)
         original = sim.stop_point(positions, N, tau, alpha, step)
-        exact = sim.stop_point(positions, N, tau, alpha, step, 0, "exact")
+        adjusted = sim.stop_point(positions, N, tau, alpha, step, 0, "adjusted")
         run = run_test.run_stop_point(positions, N, tau, alpha, step)
-        assert exact.screened >= run.screened >= original.screened
-        assert exact.target == original.target
+        assert adjusted.screened >= run.screened >= original.screened
+        assert adjusted.target == original.target
 
 
-def test_exact_plugin_stop_is_never_earlier():
+def test_adjusted_plugin_stop_is_never_earlier():
     for auc, sigma, N, p, sample in [
         (0.95, 1.0, 10000, 0.02, 0),
         (0.9, 0.7, 5000, 0.05, 500),
@@ -130,6 +130,6 @@ def test_exact_plugin_stop_is_never_earlier():
     ]:
         roc = theory.Binormal.from_auc(auc, sigma)
         original, _ = theory.plugin_stop(N, p, roc, 0.95, 0.05, sample)
-        exact, j = theory.plugin_stop(N, p, roc, 0.95, 0.05, sample, "exact")
+        adjusted, j = theory.plugin_stop(N, p, roc, 0.95, 0.05, sample, "adjusted")
         assert j > 0
-        assert exact.depth >= original.depth
+        assert adjusted.depth >= original.depth

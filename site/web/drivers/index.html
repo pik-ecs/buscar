@@ -21,7 +21,7 @@
   .legend .sw { display: inline-block; width: 16px; border-top: 2px solid; margin-right: 0.35rem; vertical-align: middle; }
   .sw.original { border-color: var(--accent); }
   .sw.faded { opacity: 0.5; }
-  .sw.exact { border-color: var(--exact); }
+  .sw.adjusted { border-color: var(--adjusted); }
 </style>
 </head>
 <body>
@@ -47,20 +47,26 @@
   <span class="group" id="test-label">Criterion</span>
   <div class="segmented" role="radiogroup" aria-labelledby="test-label">
     <label><input type="radio" name="test" value="original" checked><span>Original</span></label>
-    <label><input type="radio" name="test" value="exact"><span>Exact</span></label>
+    <label><input type="radio" name="test" value="adjusted"><span>Adjusted</span></label>
   </div>
   <div class="notes">
     <p class="caveat" data-test="original">
       The original criterion takes the lowest p over every run of the most recently screened records,
       as buscarpy and buscarR compute it.
+      Over a whole screening, it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level
+      if, until the target is reached, each record screened is more likely to be relevant
+      than a record drawn at random from those not yet screened,
+      by a factor that rises with the relevant records found.
+      The readout under the figure gives this speed-up over random screening for the median stop,
+      which is provisional, since the argument behind it has not yet been checked independently.
     </p>
-    <p class="caveat" data-test="exact" hidden>
+    <p class="caveat" data-test="adjusted" hidden>
       Each relevant record found starts a new run of irrelevant records,
       and each run is a further chance to stop below the target.
-      The exact criterion raises p to account for all of these chances,
+      The adjusted criterion raises p to account for all of these chances,
       so over a whole screening it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level,
-      provided each record screened is at least as likely to be relevant as the records left on average.
-      <a href="../exact/">Exact criterion</a>
+      provided each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
+      <a href="../exact/">Adjusted criterion</a>
     </p>
   </div>
 </div>
@@ -100,7 +106,7 @@
   <p class="caption">
     <span id="rule-text"></span>
     The coloured lines show their medians and the bands their 5th–95th percentiles.
-    With the exact criterion selected, the original stays in view, faded.
+    With the adjusted criterion selected, the original stays in view, faded.
     <span id="n-text"></span>
     <a href="savings.csv" download>Download the values (CSV)</a>
   </p>
@@ -123,7 +129,7 @@
     At 50,000 records, the median share saved is about 60% at 90% / 90%,
     40–50% at 95% / 95% and 13–27% at 99% / 99%.
   </li>
-  <li data-test="exact" hidden>
+  <li data-test="adjusted" hidden>
     Above that point, the share of records saved grows with the number of records.
     At 50,000 records, the median share saved is 46–49% at 90% / 90%,
     36–40% at 95% / 95% and 10–21% at 99% / 99%.
@@ -133,13 +139,13 @@
     At 50,000 records, the median share saved falls by 9–16 percentage points from 90% / 90% to 95% / 95%,
     and by 23–29 points from 95% / 95% to 99% / 99%.
   </li>
-  <li data-test="exact" hidden>
+  <li data-test="adjusted" hidden>
     The step from 95% to 99% costs more records than the step from 90% to 95%.
     At 50,000 records, the median share saved falls by 9–10 percentage points from 90% / 90% to 95% / 95%,
     and by 19–26 points from 95% / 95% to 99% / 99%.
   </li>
   <li>
-    The exact criterion saves fewer records than the original, and the difference grows with the number of records.
+    The adjusted criterion saves fewer records than the original, and the difference grows with the number of records.
     At 50,000 records, its median share saved is 10–13 percentage points lower at 90% / 90%,
     7–10 points lower at 95% / 95% and 3–6 points lower at 99% / 99%.
   </li>
@@ -160,7 +166,7 @@
     Each point summarises 200 simulated reviews.
     Each review screens a random sample of 500 records, screens the remaining records in the order of its ranking,
     and applies the buscar criterion after the sample and after every further number of records divided by 500, rounded up.
-    The same simulated reviews are stopped under each of the three rules, with the original and with the exact criterion.
+    The same simulated reviews are stopped under each of the three rules, with the original and with the adjusted criterion.
     The records saved are the records left unscreened when buscar stops, with the random sample counted as screened,
     so at 1,000 records the sample alone takes half of the records.
   </p>
@@ -228,7 +234,7 @@ function draw() {
         : "";
   if (rows) {
     const series = bySetting(rows, tau / 100, conf / 100, test);
-    const original = test === "exact" ? bySetting(rows, tau / 100, conf / 100, "original") : null;
+    const original = test === "adjusted" ? bySetting(rows, tau / 100, conf / 100, "original") : null;
     const log = scales.some((r) => r.checked && r.value === "log");
     drawSavings(svg, readout, series, N, original, log);
   }
@@ -242,8 +248,8 @@ function drawLegend(test) {
     return span;
   };
   document.getElementById("savings-legend").replaceChildren(
-    ...(test === "exact"
-      ? [item("exact", "Exact criterion"), item("original faded", "Original criterion")]
+    ...(test === "adjusted"
+      ? [item("adjusted", "Adjusted criterion"), item("original faded", "Original criterion")]
       : [item("original", "Original criterion")]),
   );
 }

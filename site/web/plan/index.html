@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="../site.css">
 <script type="module">import { showVersions } from "../versions.mjs"; showVersions();</script>
 <style>
+  /* Four tiles fit one row wherever each gets 150px. */
+  #summary .tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem 1.5rem; }
   details.more { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
   details.more > summary { font-size: 0.9rem; font-weight: 600; }
   details.more[open] > summary small { display: none; }
@@ -44,20 +46,26 @@
   <span class="group" id="test-label">Criterion</span>
   <div class="segmented" role="radiogroup" aria-labelledby="test-label">
     <label><input type="radio" name="test" value="original" checked><span>Original</span></label>
-    <label><input type="radio" name="test" value="exact"><span>Exact</span></label>
+    <label><input type="radio" name="test" value="adjusted"><span>Adjusted</span></label>
   </div>
   <div class="notes">
     <p class="caveat" data-test="original">
       The original criterion takes the lowest p over every run of the most recently screened records,
       as buscarpy and buscarR compute it.
+      Over a whole screening, it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level
+      if, until the target is reached, each record screened is more likely to be relevant
+      than a record drawn at random from those not yet screened,
+      by a factor that rises with the relevant records found.
+      The page gives this speed-up over random screening for the simulated stops,
+      which is provisional, since the argument behind it has not yet been checked independently.
     </p>
-    <p class="caveat" data-test="exact" hidden>
+    <p class="caveat" data-test="adjusted" hidden>
       Each relevant record found starts a new run of irrelevant records,
       and each run is a further chance to stop below the target.
-      The exact criterion raises p to account for all of these chances,
+      The adjusted criterion raises p to account for all of these chances,
       so over a whole screening it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level,
-      provided each record screened is at least as likely to be relevant as the records left on average.
-      <a href="../exact/">Exact criterion</a>
+      provided each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
+      <a href="../exact/">Adjusted criterion</a>
     </p>
   </div>
 </div>
@@ -111,15 +119,16 @@
     a randomly chosen relevant record above a randomly chosen irrelevant one.
     <span data-test="original">
     The buscar criterion treats the records screened most recently as a random sample of those left,
-    which requires the model to rank clearly better than random at the end of screening.
+    which requires the model to rank better than random at the end of screening,
+    by the speed-up over random screening given with the results.
     How close to random the end of the ranking is depends on the score spread σ as well as on the AUC.
     Where the lowest-ranked records are close to random,
     the criterion stops below the target recall more often than the confidence level allows,
     and more so in large reviews.
     </span>
-    <span data-test="exact" hidden>
-    The exact criterion stops below the target recall no more often than the confidence level allows
-    when each record screened is at least as likely to be relevant as the records left on average.
+    <span data-test="adjusted" hidden>
+    The adjusted criterion stops below the target recall no more often than the confidence level allows
+    when each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
     This holds for random order and for any ranking under which the chance of relevance does not rise further down the order.
     A score spread σ above 1, or hard-to-find records with an AUC below 0.5,
     places relevant records at the very end of the ranking, where the condition can fail.
@@ -191,6 +200,12 @@
       <div class="value" id="recall-value"></div>
       <div class="sub" id="recall-sub"></div>
     </div>
+    <div class="tile">
+      <div class="label">Speed-up assumed</div>
+      <div class="value" id="speedup-value"></div>
+      <div class="sub" id="speedup-sub"></div>
+      <div class="sub" id="speedup-range"></div>
+    </div>
   </div>
 </section>
 
@@ -236,7 +251,7 @@
     The inputs stay the same whatever the size of the sample,
     so the estimates do not take into account the fact that a larger training sample may increase the quality of the ranking.
     Each simulated review screens records in the model's order
-    and applies <span data-test="original">the buscar criterion as buscarpy does</span><span data-test="exact" hidden>the exact criterion to the run of irrelevant records since the last relevant one</span>,
+    and applies <span data-test="original">the buscar criterion as buscarpy does</span><span data-test="adjusted" hidden>the adjusted criterion to the run of irrelevant records since the last relevant one</span>,
     after every batch of records.
   </p>
   <p class="caveat" id="reference"></p>
@@ -253,6 +268,7 @@
 </div>
 
 <script type="module">
+import { calculateH0Speedup } from "../buscar/index.mjs";
 import { makeRoc, oracle, pluginStop, recallCurve } from "./calc.mjs";
 import { defaultStep, targetCount } from "./sim.mjs";
 import { addSteppers } from "../fields.mjs";
@@ -280,6 +296,13 @@ function read() {
   };
 }
 
+
+// Speed-up over random screening that a stop after `found` relevant records assumes:
+// calculateH0Speedup for the original criterion and 1 for the adjusted one.
+function assumed(P, found) {
+  return P.test === "adjusted" ? 1 : calculateH0Speedup(found, P.tau, 1 - P.alpha);
+}
+const speedupText = (x) => `${fmt(x, 2)}×`;
 
 // Charts are drawn in pixels at the width of their figure, so text keeps its size on small screens.
 const widthOf = (svg) => Math.max(280, Math.round(svg.parentElement.clientWidth));
@@ -539,7 +562,7 @@ function render(P, curve, target, stop) {
   const hours = (n) => `${fmt(n / P.rate, n / P.rate < 10 ? 1 : 0)} hours`;
 
   document.getElementById("summary").classList.toggle("quick", !!stop.quick);
-  const name = P.test === "exact" ? "exact buscar test" : "buscar test";
+  const name = P.test === "adjusted" ? "adjusted buscar test" : "buscar test";
   const schedule = P.sample > 0
     ? `Each review applies the ${name} after its random sample of ${fmt(P.sample)} records ` +
       `and again after every further ${fmt(P.step)} records.`
@@ -576,6 +599,13 @@ function render(P, curve, target, stop) {
     : !ranged ? "median of simulated reviews"
     : stop.recallLo === stop.recallHi ? `${whole(stop.recallLo)} ${middle}`
     : `${whole(stop.recallLo)}–${whole(stop.recallHi)} ${middle}`);
+  text("speedup-value", speedupText(stop.speedup));
+  text("speedup-sub", P.test === "adjusted"
+    ? "over random screening, for any number of relevant records found"
+    : `over random screening ${stop.quick ? "at the quick estimate of the stop" : "at the stop, median of simulated reviews"}; provisional`);
+  text("speedup-range", ranged && P.test !== "adjusted"
+    ? `${stop.speedupLo === stop.speedupHi ? speedupText(stop.speedupLo) : `${fmt(stop.speedupLo, 2)}–${speedupText(stop.speedupHi)}`} ${middle}`
+    : "");
   text("cert-label", gap < 0 ? "Stops before reaching the target" : "Screened after reaching the target");
   text("cert-value", fmt(Math.abs(gap)));
   text("cert-sub", gap < 0
@@ -605,11 +635,11 @@ function update() {
   const d0 = P.sample / P.N;
   const orc = oracle(P.p, roc, P.tau, d0);
   const quick = pluginStop(P.N, P.p, roc, P.tau, P.alpha, P.sample, P.test);
+  const R = Math.floor(P.N * P.p + 0.5);
   render(P,
     { quick: true, median: recallCurve(P.p, roc, d0) },
     { quick: true, depth: orc.depth, recall: orc.recall },
-    { quick: true, depth: quick.depth, recall: quick.recall });
-  const R = Math.floor(P.N * P.p + 0.5);
+    { quick: true, depth: quick.depth, recall: quick.recall, speedup: assumed(P, Math.round(quick.recall * R)) });
   const need = targetCount(R, P.tau);
   drawHistogram(P, R, need, null);
   hold();
@@ -623,6 +653,7 @@ function update() {
       const recalls = data.found.map((k) => k / R);
       const targets = data.target.map((n) => n / P.N);
       const gaps = data.screened.map((n, i) => n - data.target[i]);
+      const speedups = data.found.map((k) => assumed(P, k));
       const stop = {
         quick: false,
         done: data.done,
@@ -635,6 +666,9 @@ function update() {
         gap: quantile(gaps, 0.5),
         gapLo: quantile(gaps, P.alpha),
         gapHi: quantile(gaps, 1 - P.alpha),
+        speedup: quantile(speedups, 0.5),
+        speedupLo: quantile(speedups, P.alpha),
+        speedupHi: quantile(speedups, 1 - P.alpha),
       };
       const target = {
         quick: false,
