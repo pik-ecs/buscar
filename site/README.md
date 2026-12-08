@@ -8,6 +8,8 @@ The root README describes the development setup and the hooks.
 
 The site in `web/` is static and has no build step.
 `web/index.html` is the landing page, which links to the four pages below, to the adjusted criterion's page and to buscarpy and buscarR.
+Its link to a screening order of Repke et al. (2026) downloads one of the orders of `web/screenings.json`, chosen at random,
+as a CSV file written in the browser.
 `web/adjusted/index.html` explains why the original criterion stops below the target too often, how the adjusted criterion corrects it,
 and the speed-up over random screening that a stop with the original criterion assumes,
 and is linked from the note beside the criterion picker on each page.
@@ -19,6 +21,9 @@ The check page uses all three modules.
 The plan page uses `fields.mjs` and `state.mjs`, and has its own code for its charts.
 The drivers page uses `state.mjs` and `chart.mjs`,
 and the game page uses all three modules.
+`web/screenings.mjs` decodes the screening orders of Repke et al. (2026) from `web/screenings.json`,
+a link to `calibration/screenings.json`, and writes an order as a CSV file.
+The game page and the landing page use it, and `tests/js/screenings.test.mjs` tests it.
 
 The check, plan and drivers pages have a picker near the top that chooses the criterion, original or adjusted,
 and the game page has the same choice in its settings.
@@ -97,7 +102,7 @@ The target recall, confidence level, criterion, number of rounds and a sequence 
 and the criterion is carried to the other pages through the nav bar.
 The sequence name seeds the choice of orders, one per dataset,
 so players who open the same link play the same orders in the same rounds.
-The page reads `calibration/screenings.json` through the link `web/game/screenings.json`.
+The page reads the orders with `web/screenings.mjs`.
 Its logic is in `web/game/game.mjs`, tested by `tests/js/game.test.mjs`,
 which also checks that buscar's stops on every order match `calibration/stops.csv`.
 It is a static version of the SvelteKit app in destiny-evidence/stopping-game,
@@ -192,7 +197,7 @@ at target recalls of 80–99% and 95% confidence.
 It writes the comparison per ranking to `calibration/stops.csv`
 and its summary per curve and target recall to `calibration/stops_summary.csv`.
 
-`mise run screenings` writes the 219 whole screening orders to `calibration/screenings.json` for the game page,
+`mise run screenings` writes the 219 whole screening orders to `calibration/screenings.json` for the game page and the landing page's CSV download,
 with the dataset name, number of records, size of the random sample
 and the positions of the relevant records as gaps between them.
 The file is derived from the Zenodo record and shared under the same licence, CC-BY-4.0, with the citation below.

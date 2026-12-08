@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { calculateH0Speedup } from "../../../js/src/index.mjs";
 import {
   buscarSentence,
-  decode,
   expectedMisses,
   foundAt,
   moreThanExpected,
@@ -24,6 +23,7 @@ import {
   summarySentence,
 } from "../../web/game/game.mjs";
 import { defaultStep, minLogP } from "../../web/plan/sim.mjs";
+import { decode } from "../../web/screenings.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const orders = decode(JSON.parse(read("../../calibration/screenings.json")));
@@ -36,18 +36,6 @@ const order = (N, positions, sample = 0) => ({
   N,
   sample,
   positions: Int32Array.from(positions),
-});
-
-test("decode yields every whole screening order with ascending positions", () => {
-  assert.equal(orders.length, 219);
-  assert.equal(new Set(orders.map((o) => o.dataset)).size, 81);
-  for (const o of orders) {
-    assert.equal(o.sample, 500);
-    assert.ok(o.positions.length > 0);
-    assert.ok(
-      o.positions.every((p, i) => p >= 0 && p < o.N && (i === 0 || p > o.positions[i - 1])),
-    );
-  }
 });
 
 test("buscar's stops match the stops of mise run validate on the same orders", () => {

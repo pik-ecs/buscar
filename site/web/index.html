@@ -74,11 +74,20 @@
     <a href="https://buscarr.readthedocs.io/en/latest/">buscarR</a>,
     the R package (<a href="https://github.com/pik-ecs/buscar/tree/main/r">source</a>)
   </li>
+  <li>
+    <a id="repke-order" href="#">A screening order</a>,
+    chosen at random from the evaluation of stopping methods by
+    <a href="https://doi.org/10.1002/cesm.70068">Repke et al. (2026)</a>,
+    as a CSV file (<a href="https://doi.org/10.5281/zenodo.18303280">data</a>, CC-BY-4.0)
+  </li>
 </ul>
 <p class="caveat">
   Both packages compute the full criterion from the sequence of screening decisions,
   testing every run of the most recently screened records.
   The calculator tests the run of irrelevant records since the last relevant one.
+  The CSV file has one row per record in the order of screening,
+  with 1 in <code>relevant</code> for each relevant record
+  and 1 in <code>random_sample</code> for each record of the random sample screened before the ranking.
 </p>
 
 <h2>Reference</h2>
@@ -89,5 +98,19 @@
   <a href="https://doi.org/10.1186/s13643-020-01521-4">https://doi.org/10.1186/s13643-020-01521-4</a>
 </p>
 </main>
+<script type="module">
+import { csvName, decode, orderCsv } from "./screenings.mjs";
+
+document.getElementById("repke-order").addEventListener("click", async (event) => {
+  event.preventDefault();
+  const orders = decode(await (await fetch("screenings.json")).json());
+  const order = orders[Math.floor(Math.random() * orders.length)];
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([orderCsv(order)], { type: "text/csv" }));
+  link.download = csvName(order);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href));
+});
+</script>
 </body>
 </html>

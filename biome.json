@@ -12,7 +12,7 @@
       "!py/tests/data/golden.json",
       "!site/calibration",
       "!site/web/plan/reviews.json",
-      "!site/web/game/screenings.json",
+      "!site/web/screenings.json",
       "!.mise"
     ]
   },
