@@ -19,9 +19,9 @@ dir = "{{config_root}}/site"
 run = "uv run pytest"
 
 [tasks."test:site-js"]
-description = "Check the calculator JS against the Python reference values, the check page logic, the savings figure helpers, the stopping game and the version picker"
+description = "Check the calculator JS against the Python reference values, the check page logic, the savings figure helpers, the stopping game, the screening orders and the version picker"
 dir = "{{config_root}}/site"
-run = "node --test tests/js/calc.test.mjs tests/js/check.test.mjs tests/js/savings.test.mjs tests/js/game.test.mjs tests/js/versions.test.mjs"
+run = "node --test tests/js/calc.test.mjs tests/js/check.test.mjs tests/js/savings.test.mjs tests/js/game.test.mjs tests/js/screenings.test.mjs tests/js/versions.test.mjs"
 
 [tasks."test:js"]
 description = "Check the buscar JS package against buscarpy's values"

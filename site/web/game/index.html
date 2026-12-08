@@ -337,10 +337,10 @@
 import { addSteppers } from "../fields.mjs";
 import { linear, niceStep, onWidthChange, ticks, widthOf } from "../chart.mjs";
 import { copyButton, linkPages, readHash, watchTest, writeHash } from "../state.mjs";
+import { decode } from "../screenings.mjs";
 import {
   CITATION,
   buscarSentence,
-  decode,
   expectedMisses,
   fmt,
   foundAt,
@@ -725,7 +725,7 @@ readHash(form);
 nameSequence();
 syncLinks();
 try {
-  const res = await fetch("screenings.json");
+  const res = await fetch("../screenings.json");
   if (!res.ok) throw new Error(res.statusText);
   orders = decode(await res.json());
   newGame();

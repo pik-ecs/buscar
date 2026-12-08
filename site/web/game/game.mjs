@@ -1,16 +1,8 @@
-// Logic of the stopping game: the screening orders of Repke et al. (2026), the rounds of a game,
+// Logic of the stopping game: the rounds of a game on the screening orders of Repke et al. (2026),
 // and the outcome of a stop chosen by the player against buscar's stop on the same order.
 import { defaultStep, makeRng, stopPoint, targetCount } from "../plan/sim.mjs";
 
-/**
- * @typedef {object} Order
- * @property {string} dataset File name of the dataset in the Zenodo record, without extension.
- * @property {string} name Display name of the dataset.
- * @property {number} run Repeat of the screening in the evaluation.
- * @property {number} N Records in the dataset.
- * @property {number} sample Records in the random sample screened first.
- * @property {Int32Array} positions 0-based positions of the relevant records, ascending.
- */
+/** @typedef {import("../screenings.mjs").Order} Order */
 
 /**
  * @typedef {object} Stop
@@ -47,23 +39,6 @@ export const percent = (x) => Math.floor(100 * x + 1e-9);
 
 /** A share as a percentage with at most one decimal. */
 const share = (x) => fmt(Math.round(1000 * x) / 10);
-
-/**
- * Screening orders from the gap encoding of `calibration/screenings.json`.
- * @param {{orders: {dataset: string, name: string, run: number, N: number, sample: number, gaps: number[]}[]}} json
- * @returns {Order[]}
- */
-export function decode(json) {
-  return json.orders.map(({ gaps, ...rest }) => {
-    const positions = new Int32Array(gaps.length);
-    let p = -1;
-    gaps.forEach((g, i) => {
-      p += g + 1;
-      positions[i] = p;
-    });
-    return { ...rest, positions };
-  });
-}
 
 /**
  * Reads the settings from form values, with defaults for empty values.
