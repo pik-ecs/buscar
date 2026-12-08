@@ -266,14 +266,17 @@
       <span id="test-label">Criterion of buscar</span>
       <div class="segmented" role="radiogroup" aria-labelledby="test-label">
         <label><input type="radio" name="test" value="original" checked><span>Original</span></label>
-        <label><input type="radio" name="test" value="exact"><span>Exact</span></label>
+        <label><input type="radio" name="test" value="adjusted"><span>Adjusted</span></label>
       </div>
       <div class="notes">
-        <small data-test="original">The lowest p over every run of the most recently screened records</small>
-        <small data-test="exact" hidden>
+        <small data-test="original">
+          The lowest p over every run of the most recently screened records.
+          Each stop gives the speed-up over random screening it assumes, which is provisional for this criterion.
+        </small>
+        <small data-test="adjusted" hidden>
           p is raised to account for the further chance to stop that each run of irrelevant records gives,
           which keeps the chance of stopping below the target within 1&nbsp;−&nbsp;the confidence level.
-          <a href="../exact/">Exact criterion</a>
+          <a href="../adjusted/">Adjusted criterion</a>
         </small>
       </div>
     </div>
@@ -315,8 +318,12 @@
     The stop of buscar is the first point at which the criterion of Callaghan &amp; Müller-Hansen (2020)
     rejects the null hypothesis that recall is below the target at the chosen confidence level.
     <span data-test="original">The original criterion takes the lowest p over every run of the most recently screened records,
-    as <a href="https://buscarpy.readthedocs.io/en/latest/">buscarpy</a> computes it.</span>
-    <span data-test="exact" hidden>The exact criterion tests the run of irrelevant records since the last relevant one,
+    as <a href="https://buscarpy.readthedocs.io/en/latest/">buscarpy</a> computes it.
+    It keeps its confidence level if, until the target is reached, each record screened is more likely to be relevant
+    than a record drawn at random from those not yet screened, by the speed-up over random screening given with each of its stops.
+    That speed-up rises with the relevant records found, and it is provisional for this criterion.
+    <a href="../adjusted/#speed-up">What the original criterion assumes</a></span>
+    <span data-test="adjusted" hidden>The adjusted criterion tests the run of irrelevant records since the last relevant one,
     with p adjusted upwards for the further chances to stop that each new run gives.</span>
     The criterion is applied after the random sample and then after every 1/500 of the records, rounded up.
     At a confidence level of 90%, buscar is expected to stop below the target

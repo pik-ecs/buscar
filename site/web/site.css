@@ -3,13 +3,13 @@
   color-scheme: light dark;
   --ink: #191919; --muted: #666; --line: #ddd; --field: #c4cedb; --field-hover: #8d9db3; --ring: rgb(37 125 224 / 0.22); --bg: #fff; --panel: #f6f6f4; --tint: #f0f5fc; --hover: #e3edfa; --on-accent: #fff;
   --accent: #257de0; --curve: #333; --sample: #999; --target: #257de0; --stop: #f47230; --fail: #a51c1c; --grid: #eee; --fail-tint: #fbeaea; --good: #1b7a2f;
-  --good-tint: #e9f5ec; --stop-tint: #fdf0e7; --stop-ink: #b4501c; --exact: #e0621c;
+  --good-tint: #e9f5ec; --stop-tint: #fdf0e7; --stop-ink: #b4501c; --adjusted: #e0621c;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --ink: #e6e6e3; --muted: #a3a39e; --line: #3a3a37; --field: #3f4a5b; --field-hover: #607089; --ring: rgb(94 162 242 / 0.3); --bg: #151515; --panel: #212120; --tint: #1a2130; --hover: #263247; --on-accent: #0c1626;
     --accent: #5ea2f2; --curve: #d8d8d4; --sample: #8a8a86; --target: #5ea2f2; --stop: #f5894f; --fail: #f07070; --grid: #2a2a28; --fail-tint: #3b2020; --good: #5cc472;
-    --good-tint: #1a2c1f; --stop-tint: #33241a; --stop-ink: #f5894f; --exact: #ec7838;
+    --good-tint: #1a2c1f; --stop-tint: #33241a; --stop-ink: #f5894f; --adjusted: #ec7838;
   }
 }
 * { box-sizing: border-box; }
@@ -45,7 +45,7 @@ p.lead:has(+ .picker) { margin-bottom: 1rem; }
 .segmented input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -3px; }
 
-/* The choice between the original and the exact criterion, near the top of each page. */
+/* The choice between the original and the adjusted criterion, near the top of each page. */
 .picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0 0 1.5rem; }
 .picker .group { margin: 0; }
 /* Both notes share one grid cell, so the picker keeps its height when the choice changes. */

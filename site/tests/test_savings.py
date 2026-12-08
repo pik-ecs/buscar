@@ -28,6 +28,6 @@ def test_stricter_settings_save_no_more():
         assert base["saved_q05"] <= base["saved_q50"] <= base["saved_q95"]
     for tau, confidence in savings.SETTINGS:
         original = rows[("original", tau, confidence)]
-        exact = rows[("exact", tau, confidence)]
-        assert exact["saved_q50"] <= original["saved_q50"]
+        adjusted = rows[("adjusted", tau, confidence)]
+        assert adjusted["saved_q50"] <= original["saved_q50"]
     assert savings.simulate_cell(job) == savings.simulate_cell(job)

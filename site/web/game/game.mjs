@@ -1,5 +1,6 @@
 // Logic of the stopping game: the rounds of a game on the screening orders of Repke et al. (2026),
 // and the outcome of a stop chosen by the player against buscar's stop on the same order.
+import { calculateH0Speedup } from "../buscar/index.mjs";
 import { defaultStep, makeRng, stopPoint, targetCount } from "../plan/sim.mjs";
 
 /** @typedef {import("../screenings.mjs").Order} Order */
@@ -19,8 +20,11 @@ import { defaultStep, makeRng, stopPoint, targetCount } from "../plan/sim.mjs";
  * @property {number} conf Confidence level, as a share.
  * @property {Stop} player
  * @property {Stop} buscar
- * @property {"original" | "exact"} test Criterion of buscar's stop.
+ * @property {"original" | "adjusted"} test Criterion of buscar's stop.
  * @property {number} target Records screened when the target recall was reached.
+ * @property {number | null} speedup Speed-up over random screening that buscar's stop assumes,
+ *   provisional: `calculateH0Speedup` for the original criterion and 1 for the adjusted one,
+ *   or null when buscar screened every record.
  */
 
 export const DEFAULTS = { tau: 95, conf: 90, rounds: 10 };
@@ -53,7 +57,7 @@ export function parseSettings(values) {
     tau: num("tau"),
     conf: num("conf"),
     rounds: num("rounds"),
-    test: values.test === "exact" ? "exact" : "original",
+    test: values.test === "adjusted" ? "adjusted" : "original",
     seed: String(values.seed ?? "").trim(),
   };
   /** @type {Partial<Record<"tau" | "conf" | "rounds", string>>} */
@@ -130,7 +134,7 @@ export function foundAt(positions, n) {
  * @param {number} stopped Records screened when the player stopped, N if the player did not stop.
  * @param {number} tau Target recall, as a share.
  * @param {number} conf Confidence level, as a share.
- * @param {"original" | "exact"} [test] Criterion of buscar's stop.
+ * @param {"original" | "adjusted"} [test] Criterion of buscar's stop.
  * @returns {Outcome}
  */
 export function outcome(order, stopped, tau, conf, test = "original") {
@@ -144,6 +148,8 @@ export function outcome(order, stopped, tau, conf, test = "original") {
   });
   const screened = Math.min(N, Math.max(0, Math.round(stopped)));
   const b = stopPoint(positions, N, tau, 1 - conf, defaultStep(N), sample, test);
+  const speedup =
+    b.screened === N ? null : test === "adjusted" ? 1 : calculateH0Speedup(b.found, tau, conf);
   return {
     order,
     tau,
@@ -152,6 +158,7 @@ export function outcome(order, stopped, tau, conf, test = "original") {
     player: stop(screened, foundAt(positions, screened)),
     buscar: stop(b.screened, b.found),
     target: b.target,
+    speedup,
   };
 }
 
@@ -189,12 +196,16 @@ export function playerSentence(o) {
 /** @param {Outcome} o */
 export function buscarSentence(o) {
   const b = o.buscar;
-  const criterion = o.test === "exact" ? " with the exact criterion" : "";
+  const criterion = o.test === "adjusted" ? " with the adjusted criterion" : "";
   const rule = `buscar${criterion} at ${share(o.conf)}% confidence`;
   if (b.screened === o.order.N) return `${rule} screened all ${fmt(b.screened)} records.`;
+  const assumes =
+    o.test === "adjusted" || o.speedup === null
+      ? ""
+      : `, assuming a speed-up over random screening of ${o.speedup.toFixed(2)}× (provisional)`;
   return (
     `${rule} stopped after ${fmt(b.screened)} records with ${percent(b.recall)}% recall` +
-    `${b.met ? "" : ", below the target"}.`
+    `${b.met ? "" : ", below the target"}${assumes}.`
   );
 }
 
@@ -298,6 +309,7 @@ export function resultsText(outcomes) {
     "recall (%)",
     "buscar stopped after",
     "buscar recall (%)",
+    "buscar speed-up assumed",
     "target reached after",
   ];
   const rows = outcomes.map((o, i) => [
@@ -313,6 +325,7 @@ export function resultsText(outcomes) {
     tenth(o.player.recall),
     o.buscar.screened,
     tenth(o.buscar.recall),
+    o.speedup === null ? "" : o.speedup.toFixed(2),
     o.target,
   ]);
   return [header, ...rows].map((r) => r.join("\t")).join("\n");

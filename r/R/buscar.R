@@ -237,3 +237,163 @@ retrospective_h0 <- function(
   }
   return(h0_df)
 }
+
+#' Multiplier for the full criterion's speed-up
+#'
+#' The multiplier on `irrelevant_run_speedup()` that gives the speed-up over
+#' random screening that `calculate_h0()` assumes. Provisional: the largest
+#' value computed for target recalls and confidence levels of 90\%, 95\% and 99\%,
+#' in reviews with up to 300 relevant records.
+#' @export
+CALCULATE_H0_MULTIPLIER <- 1.14
+
+# Fewest relevant documents left unfound that would put recall below the target
+missed_under_h0 <- function(relevant, recall_target) {
+  floor(relevant / recall_target + 1 - relevant)
+}
+
+check_share <- function(name, value, upper_included) {
+  if (!(value > 0 && (value < 1 || (upper_included && value == 1)))) {
+    stop(
+      name,
+      " must be in (0, 1",
+      if (upper_included) "]" else ")",
+      "; got ",
+      value
+    )
+  }
+}
+
+check_count <- function(name, value, low, high) {
+  if (value != round(value) || value < low || value > high) {
+    stop(name, " must be an integer from ", low, " to ", high, "; got ", value)
+  }
+}
+
+#' Gap test
+#'
+#' Calculates p for h0 with the gap test, from the run of irrelevant documents
+#' screened since the last relevant one, as the buscar web calculator does.
+#' It is the term of `calculate_h0()` for the urn holding the run, so its p is
+#' never below that of `calculate_h0()`.
+#'
+#' @export
+#' @importFrom stats phyper
+#' @param N The total number of documents, including those not yet screened.
+#' @param screened The number of documents screened so far.
+#' @param relevant The number of relevant documents found so far.
+#' @param run The number of irrelevant documents screened since the last
+#' relevant one.
+#' @param recall_target The recall target (default=0.95).
+#' @return p, which is 0 when too few documents are unscreened or in the run
+#' to hold the relevant documents h0 says were missed.
+#' @examples
+#' irrelevant_run_h0(2000, 1400, 60, 1017)
+irrelevant_run_h0 <- function(
+  N,
+  screened,
+  relevant,
+  run,
+  recall_target = 0.95
+) {
+  check_share("recall_target", recall_target, upper_included = TRUE)
+  check_count("N", N, 1, Inf)
+  check_count("screened", screened, 0, N)
+  check_count("relevant", relevant, 0, screened)
+  check_count("run", run, 0, screened - relevant)
+  k_hat <- missed_under_h0(relevant, recall_target)
+  population <- N - screened + run
+  if (k_hat > population) {
+    return(0)
+  }
+  phyper(0, k_hat, population - k_hat, run)
+}
+
+#' Adjusted criterion
+#'
+#' Calculates the adjusted criterion's p, p / (1 - p^(1/K)) capped at 1, with
+#' p from `irrelevant_run_h0()` and K the relevant documents missed under h0.
+#' Screening can stop once it is below 1 - the confidence level;
+#' \url{https://pik-ecs.github.io/buscar/adjusted/} explains the adjustment and the
+#' condition it needs.
+#'
+#' @export
+#' @inheritParams irrelevant_run_h0
+#' @return The adjusted p.
+#' @examples
+#' adjusted_run_h0(2000, 1400, 60, 1017)
+adjusted_run_h0 <- function(N, screened, relevant, run, recall_target = 0.95) {
+  p <- irrelevant_run_h0(N, screened, relevant, run, recall_target)
+  if (p == 0 || p == 1) {
+    return(p)
+  }
+  k_hat <- missed_under_h0(relevant, recall_target)
+  min(1, p / -expm1(log(p) / k_hat))
+}
+
+# The p at which adjusted_run_h0 is alpha: a in a = alpha (1 - a^(1/K))
+adjusted_threshold <- function(k_hat, alpha) {
+  # Bisection on x = log a, where e^x - alpha (1 - e^(x/K)) rises from -alpha
+  # to above 0 at log alpha.
+  lo <- log(alpha) - 745
+  hi <- log(alpha)
+  for (i in seq_len(200)) {
+    mid <- (lo + hi) / 2
+    if (exp(mid) + alpha * expm1(mid / k_hat) < 0) {
+      lo <- mid
+    } else {
+      hi <- mid
+    }
+  }
+  exp((lo + hi) / 2)
+}
+
+#' Speed-up assumed by the gap test
+#'
+#' Calculates the speed-up over random screening that `irrelevant_run_h0()`,
+#' tested at 1 - `confidence_level`, assumes after `relevant` relevant
+#' documents have been found. The test keeps its confidence level if, until
+#' the target is reached, each document screened is at least this many times
+#' as likely to be relevant as a document drawn at random from those not yet
+#' screened. \url{https://pik-ecs.github.io/buscar/adjusted/} explains the
+#' speed-up.
+#'
+#' @export
+#' @param relevant The number of relevant documents found so far.
+#' @param recall_target The recall target (default=0.95).
+#' @param confidence_level The confidence level of the test (default=0.95).
+#' @return The speed-up, at least 1.
+#' @examples
+#' irrelevant_run_speedup(100)
+irrelevant_run_speedup <- function(
+  relevant,
+  recall_target = 0.95,
+  confidence_level = 0.95
+) {
+  check_share("recall_target", recall_target, upper_included = TRUE)
+  check_share("confidence_level", confidence_level, upper_included = FALSE)
+  check_count("relevant", relevant, 0, Inf)
+  alpha <- round(1 - confidence_level, 10)
+  a <- adjusted_threshold(missed_under_h0(relevant, recall_target), alpha)
+  max(1, log(a) / log(alpha))
+}
+
+#' Speed-up assumed by the full criterion
+#'
+#' Calculates the speed-up over random screening that `calculate_h0()`
+#' assumes, provisionally `irrelevant_run_speedup()` times
+#' `CALCULATE_H0_MULTIPLIER`.
+#'
+#' @export
+#' @inheritParams irrelevant_run_speedup
+#' @return The speed-up.
+#' @examples
+#' calculate_h0_speedup(100)
+calculate_h0_speedup <- function(
+  relevant,
+  recall_target = 0.95,
+  confidence_level = 0.95
+) {
+  CALCULATE_H0_MULTIPLIER *
+    irrelevant_run_speedup(relevant, recall_target, confidence_level)
+}

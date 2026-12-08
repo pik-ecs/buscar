@@ -41,27 +41,33 @@
 <p class="lead">
   The page applies the buscar stopping criterion (Callaghan &amp; Müller-Hansen 2020)
   to a review that screens records in a ranked order.
-  From the counts of records screened so far, it tests the null hypothesis that recall is below the target,
-  using the run of irrelevant records screened since the last relevant one.
+  From the counts of records screened so far, it tests the null hypothesis that recall is below the target
+  with the gap test, which uses the run of irrelevant records screened since the last relevant one.
 </p>
 <div class="picker">
   <span class="group" id="test-label">Criterion</span>
   <div class="segmented" role="radiogroup" aria-labelledby="test-label">
     <label><input type="radio" name="test" value="original" checked><span>Original</span></label>
-    <label><input type="radio" name="test" value="exact"><span>Exact</span></label>
+    <label><input type="radio" name="test" value="adjusted"><span>Adjusted</span></label>
   </div>
   <div class="notes">
     <p class="caveat" data-test="original">
-      The original criterion tests p for the run at 1 − the confidence level,
+      The original criterion tests p for the run at 1&nbsp;−&nbsp;the confidence level,
       as the earlier buscar calculator does.
+      Over a whole screening, it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level
+      if, until the target is reached, each record screened is more likely to be relevant
+      than a record drawn at random from those not yet screened,
+      by a factor that rises with the relevant records found.
+      The page gives this speed-up over random screening.
+      <a href="../adjusted/#speed-up">What the original criterion assumes</a>
     </p>
-    <p class="caveat" data-test="exact" hidden>
+    <p class="caveat" data-test="adjusted" hidden>
       Each relevant record found starts a new run of irrelevant records,
       and each run is a further chance to stop below the target.
-      The exact criterion raises p to account for all of these chances,
+      The adjusted criterion raises p to account for all of these chances,
       so over a whole screening it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level,
-      provided each record screened is at least as likely to be relevant as the records left on average.
-      <a href="../exact/">Exact criterion</a>
+      provided each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
+      <a href="../adjusted/">Adjusted criterion</a>
     </p>
   </div>
 </div>
@@ -127,9 +133,15 @@
       <div class="value" id="next-value">–</div>
       <div class="sub" id="next-sub">–</div>
     </div>
+    <div class="tile">
+      <div class="label">Speed-up assumed</div>
+      <div class="value" id="speedup-value">–</div>
+      <div class="sub" id="speedup-sub">–</div>
+    </div>
   </div>
   <p class="verdict" id="verdict"></p>
   <p class="urn" id="urn"></p>
+  <p class="urn" id="condition"></p>
 </section>
 
 <section class="methods" id="methods">
@@ -150,7 +162,7 @@
   <p class="caption" id="curve-caption">
     Each dot gives p for a target recall with the same counts.
     A higher target allows fewer missed relevant records under the null hypothesis, and so gives a higher p.
-    <span data-test="exact" hidden>For the exact criterion, each dot gives the adjusted p, and the adjustment also grows with the target.</span>
+    <span data-test="adjusted" hidden>For the adjusted criterion, each dot gives the adjusted p, and the adjustment also grows with the target.</span>
     The test applies to the target recall set before screening, marked in blue.
   </p>
   <div class="legend" id="curve-legend"></div>
@@ -160,7 +172,7 @@
 
 <details class="card">
   <summary>
-    <span>Assumptions of the test<small>Random sampling, rankings close to random, the exact criterion's adjustment, and the full criterion in buscarpy and buscarR</small></span>
+    <span>Assumptions of the test<small>Random sampling, the speed-up over random screening, the adjusted criterion, and the full criterion in buscarpy and buscarR</small></span>
     <svg class="chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
   </summary>
   <div class="card-body">
@@ -177,18 +189,29 @@
   </p>
   <p class="caveat">
     Each relevant record found starts a new run of irrelevant records, and each run is a further chance to stop below the target.
-    The exact criterion adjusts p for these chances:
+    The original criterion keeps its confidence level over all of these chances
+    if, until the target is reached, each record screened is at least a given number of times as likely to be relevant
+    as a record drawn at random from those not yet screened.
+    This speed-up over random screening is ln&nbsp;<i>t</i>&nbsp;/&nbsp;ln&nbsp;<i>α</i>,
+    where <i>α</i> is 1&nbsp;−&nbsp;the confidence level, <i>K</i> the number of relevant records missed under the null hypothesis,
+    and <i>t</i> the value of p at which the adjusted p equals <i>α</i>, which falls as <i>K</i> grows.
+    <i>K</i> grows with the relevant records found, and so does the speed-up:
+    at a 95% target and 95% confidence it is 1.07 after 20 relevant records, 1.26 after 100 and 1.61 after 500.
+    <a href="../adjusted/#speed-up">What the original criterion assumes</a>
+  </p>
+  <p class="caveat">
+    The adjusted criterion raises p to account for these chances:
     over a whole screening, the chance of stopping below the target is at most 1 − the confidence level,
-    provided that each record screened is at least as likely to be relevant as the records left on average.
+    provided that each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
     Random order meets this condition,
     and so does any ranking under which the chance of relevance does not rise further down the order.
     A ranking that places a group of relevant records below irrelevant ones at the end does not meet it.
     The adjusted p is higher than p,
-    so the exact criterion needs a longer run of irrelevant records before it stops.
+    so the adjusted criterion needs a longer run of irrelevant records before it stops.
   </p>
   <p class="caveat">
-    This page tests only the run of irrelevant records since the last relevant one.
-    The criterion in Callaghan &amp; Müller-Hansen (2020) tests every run of the most recently screened records,
+    This page applies the gap test, which tests only the run of irrelevant records since the last relevant one.
+    The full criterion in Callaghan &amp; Müller-Hansen (2020) tests every run of the most recently screened records,
     including runs that contain relevant records, and takes the lowest p,
     which is never higher than p on this page.
     In 219 simulated screenings of 81 datasets from Repke et al. (2026),
@@ -197,7 +220,9 @@
     at target recalls from 80% to 95%.
     The Python package <a href="https://buscarpy.readthedocs.io/en/latest/">buscarpy</a>
     and the R package <a href="https://buscarr.readthedocs.io/en/latest/">buscarR</a>
-    compute it from the sequence of your screening decisions, without the exact criterion's adjustment.
+    compute it from the sequence of your screening decisions, without the adjusted criterion's adjustment.
+    The full criterion assumes a larger speed-up over random screening than the gap test,
+    provisionally 1.14 times as large.
   </p>
   <p class="caveat">
     Repke, T., Tinsdeall, F., Danilenko, D., Graziosi, S., Müller-Hansen, F., Schmidt, L., Thomas, J. and van Valkenhoef, G. (2026).
@@ -219,6 +244,7 @@ import { copyInfo } from "../versions.mjs";
 import {
   CITATION,
   FIELDS,
+  conditionSentence,
   curveStart,
   fmt,
   furtherRecords,
@@ -231,6 +257,8 @@ import {
   pValue,
   parse,
   runTest,
+  speedup,
+  speedupText,
   urnSentence,
   validate,
   verdictSentence,
@@ -290,6 +318,7 @@ function render(v) {
     summary.className = "summary empty";
     setVerdict("warn", "⚠", "Correct the inputs marked in red to see the result.");
     text("urn", "");
+    text("condition", "");
     document.getElementById("methods").hidden = true;
     document.getElementById("curve-figure").hidden = true;
     drawn = null;
@@ -298,14 +327,14 @@ function render(v) {
   document.getElementById("methods").hidden = false;
   document.getElementById("curve-figure").hidden = false;
   const test = chosenTest();
-  const exact = test === "exact";
+  const adjusted = test === "adjusted";
   const name = pName(test);
   const { p, raw, alpha, stop } = runTest(v, test);
   summary.className = `summary ${stop ? "stop" : "keep"}`;
-  text("p-label", `${exact ? "Adjusted p" : "p"} at ${fmt(v.tau)}% target recall`);
+  text("p-label", `${adjusted ? "Adjusted p" : "p"} at ${fmt(v.tau)}% target recall`);
   text("p-value", pValue(p));
   text("p-sub", `Threshold ${fmt(alpha)}, for a ${fmt(v.conf)}% confidence level` +
-    (exact ? `; unadjusted ${pText(raw)}` : ""));
+    (adjusted ? `; unadjusted ${pText(raw)}` : ""));
   const left = v.N - v.screened;
   if (stop) {
     text("next-label", "Records left unscreened");
@@ -318,8 +347,13 @@ function render(v) {
     text("next-sub", `consecutively, for ${name} to fall below ${fmt(alpha)}` +
       (more === left ? ", which means screening every record" : ""));
   }
+  text("speedup-value", speedupText(speedup(v, test)));
+  text("speedup-sub", adjusted
+    ? "over random screening, for any number of relevant records found"
+    : `over random screening, after ${fmt(v.relevant)} relevant record${v.relevant === 1 ? "" : "s"} found`);
   setVerdict(stop ? "ok" : "keep", stop ? "tick" : "arrow", verdictSentence(v, test));
-  text("urn", exact ? `${urnSentence(v)} ${adjustmentSentence(v)}` : urnSentence(v));
+  text("urn", adjusted ? `${urnSentence(v)} ${adjustmentSentence(v)}` : urnSentence(v));
+  text("condition", conditionSentence(v, test));
   text("methods-text", methodsSentence(v, test, source()));
   drawn = v;
   drawCurve();

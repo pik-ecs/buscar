@@ -210,3 +210,101 @@ def test_import_does_not_load(module):
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "False"
+
+
+# (N, screened, relevant, run, recall target)
+RUNS = [
+    (2000, 1000, 95, 100, 0.95),
+    (2000, 1400, 60, 1017, 0.95),
+    (10000, 3000, 80, 500, 0.8),
+    (500, 480, 40, 30, 0.99),
+]
+
+
+@pytest.mark.parametrize(("N", "screened", "relevant", "run", "t"), RUNS)
+def test_irrelevant_run_h0_is_the_run_term_of_calculate_h0(
+    N, screened, relevant, run, t
+):
+    labels = [1] * relevant + [0] * run
+    p = buscarpy.irrelevant_run_h0(N, screened, relevant, run, t)
+    assert p == pytest.approx(
+        buscarpy.calculate_h0(labels, N - screened + relevant + run, t), rel=1e-12
+    )
+
+
+@pytest.mark.parametrize(("N", "screened", "relevant", "run", "t"), RUNS)
+def test_adjusted_run_h0_adjusts_p(N, screened, relevant, run, t):
+    p = buscarpy.irrelevant_run_h0(N, screened, relevant, run, t)
+    K = np.floor(relevant / t + 1 - relevant)
+    adjusted = buscarpy.adjusted_run_h0(N, screened, relevant, run, t)
+    assert adjusted == pytest.approx(min(1, p / (1 - p ** (1 / K))), rel=1e-12)
+    assert adjusted >= p
+
+
+def test_run_h0_edge_cases():
+    assert buscarpy.irrelevant_run_h0(500, 100, 10, 0) == 1
+    assert buscarpy.adjusted_run_h0(500, 100, 10, 0) == 1
+    assert buscarpy.irrelevant_run_h0(100, 99, 10, 0, 0.5) == 0
+    assert buscarpy.adjusted_run_h0(100, 99, 10, 0, 0.5) == 0
+    # The example of the adjusted page: 4 relevant records missed under h0
+    assert buscarpy.adjusted_run_h0(2000, 1400, 60, 1017) == pytest.approx(
+        0.0299234579, rel=1e-8
+    )
+
+
+# ln a(K) / ln alpha from research/erratum, by setting and relevant documents found
+SPEEDUPS = {
+    0.95: {
+        0: 1.0162865569130282,
+        20: 1.0744871473609634,
+        100: 1.2551458397175077,
+        2000: 1.9728848277488007,
+    },
+    0.9: {
+        0: 1.0413926851582251,
+        20: 1.2168132685997357,
+        100: 1.582007745495255,
+        2000: 2.5802069988736247,
+    },
+    0.99: {
+        0: 1.0021606868913215,
+        100: 1.021705686457112,
+        500: 1.1195828288398806,
+        2000: 1.3023882769617958,
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("level", "relevant", "speedup"),
+    [(level, r, s) for level, by_r in SPEEDUPS.items() for r, s in by_r.items()],
+)
+def test_speedups_match_the_erratum(level, relevant, speedup):
+    assert buscarpy.irrelevant_run_speedup(relevant, level, level) == pytest.approx(
+        speedup, rel=1e-9
+    )
+    assert buscarpy.calculate_h0_speedup(relevant, level, level) == pytest.approx(
+        buscarpy.CALCULATE_H0_MULTIPLIER * speedup, rel=1e-9
+    )
+
+
+@pytest.mark.parametrize(("relevant", "t"), [(60, 0.95), (95, 0.95), (400, 0.9)])
+def test_speedup_turns_alpha_into_the_adjusted_threshold(relevant, t):
+    K = np.floor(relevant / t + 1 - relevant)
+    p = 0.05 ** buscarpy.irrelevant_run_speedup(relevant, t, 0.95)
+    assert p / (1 - p ** (1 / K)) == pytest.approx(0.05, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: buscarpy.irrelevant_run_h0(100, 50, 10, 41),
+        lambda: buscarpy.irrelevant_run_h0(100, 101, 10, 5),
+        lambda: buscarpy.adjusted_run_h0(100, 50, 10, 5, 0),
+        lambda: buscarpy.irrelevant_run_speedup(-1),
+        lambda: buscarpy.irrelevant_run_speedup(10, 0.95, 1),
+    ],
+)
+def test_run_functions_reject_invalid_arguments(call):
+    with pytest.raises(ValueError):
+        call()

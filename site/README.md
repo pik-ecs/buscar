@@ -7,10 +7,11 @@ The root README describes the development setup and the hooks.
 ## Calculator
 
 The site in `web/` is static and has no build step.
-`web/index.html` is the landing page, which links to the four pages below, to the exact criterion's page and to buscarpy and buscarR.
+`web/index.html` is the landing page, which links to the four pages below, to the adjusted criterion's page and to buscarpy and buscarR.
 Its link to a screening order of Repke et al. (2026) downloads one of the orders of `web/screenings.json`, chosen at random,
 as a CSV file written in the browser.
-`web/exact/index.html` explains the exact criterion's adjusted p, the condition behind its bound and its cost in records saved,
+`web/adjusted/index.html` explains why the original criterion stops below the target too often, how the adjusted criterion corrects it,
+and the speed-up over random screening that a stop with the original criterion assumes,
 and is linked from the note beside the criterion picker on each page.
 The pages share the stylesheet `web/site.css`, with colour tokens for light and dark mode.
 `web/state.mjs` keeps a page's inputs in the URL hash and links the pages in the nav bar,
@@ -24,13 +25,17 @@ and the game page uses all three modules.
 a link to `calibration/screenings.json`, and writes an order as a CSV file.
 The game page and the landing page use it, and `tests/js/screenings.test.mjs` tests it.
 
-The check, plan and drivers pages have a picker near the top that chooses the criterion, original or exact,
+The check, plan and drivers pages have a picker near the top that chooses the criterion, original or adjusted,
 and the game page has the same choice in its settings.
-The original criterion is the run test at 1 − the confidence level on the check page,
-and the lowest p over every window of the most recently screened records, as buscarpy computes it, on the other two pages.
-The exact criterion tests the run of irrelevant records since the last relevant one
-with the adjusted p of `exactRunH0` in the buscar package, at 1 − the confidence level.
-`state.mjs` keeps the choice in the URL hash as `test` (`original` or `exact`),
+The original criterion is the gap test, on the run of irrelevant records since the last relevant one,
+at 1 − the confidence level on the check page,
+and the lowest p over every window of the most recently screened records, as buscarpy computes it, on the other pages.
+The adjusted criterion applies the gap test
+with the adjusted p of `adjustedRunH0` in the buscar package, at 1 − the confidence level.
+With the original criterion, each page also gives the speed-up over random screening that a stop assumes,
+from `irrelevantRunSpeedup` on the check page and from `calculateH0Speedup` on the others;
+the second is provisional.
+`state.mjs` keeps the choice in the URL hash as `test` (`original` or `adjusted`),
 carries it to the other pages through the nav bar,
 and shows the elements marked `data-test` for the chosen criterion.
 
@@ -38,10 +43,11 @@ and shows the elements marked `data-test` for the chosen criterion.
 It replaces the buscar web calculator at https://mcallaghan.github.io/buscar-app/
 and computes the same test, on the run of irrelevant records since the last relevant one,
 with `irrelevantRunH0` from the buscar package,
-with p unadjusted for the original criterion and adjusted for the exact one,
+with p unadjusted for the original criterion and adjusted for the adjusted one,
 at 1 − the confidence level.
 It reports p for the recall target set before screening,
 the number of further irrelevant records that would bring p below 1 − the confidence level,
+the speed-up over random screening that the criterion assumes,
 a sentence for the methods section of a review,
 and a curve of p against recall target with the same counts.
 On the published site the methods sentence ends with the site's version
@@ -67,7 +73,7 @@ It draws `calibration/savings.csv`, written by `mise run savings`, through the l
 with one panel per prevalence for the share and the number of records saved,
 and buttons for the three simulated stopping rules, 90% / 90%, 95% / 95% and 99% / 99%,
 under the criterion chosen with the picker.
-With the exact criterion chosen, the original is drawn faded behind it for comparison.
+With the adjusted criterion chosen, the original is drawn faded behind it for comparison.
 A switch puts the number of records in the review and the number saved on linear scales, the default,
 or on log scales, kept in the URL hash as `scale`.
 It reads the number of records, target recall and confidence level from the URL hash,
@@ -83,7 +89,7 @@ The player presses Stop once the target recall seems reached.
 The page then shows the recall at that point, the point where the target was reached
 and the stop of the full buscar criterion on the same order,
 applied after the random sample and then every `defaultStep(N)` records as in `mise run validate`,
-under the criterion chosen in the settings, original or exact.
+under the criterion chosen in the settings, original or adjusted.
 After the last round, a summary dialog compares the stops below the target
 with the number expected at the confidence level and with buscar's,
 marking each count with a cross where it exceeds the expected number,
@@ -131,8 +137,10 @@ Its functions `calculateH0`, `recallFrontier` and `retrospectiveH0` follow busca
 and `irrelevantRunH0` computes the test of the buscar web calculator
 from the counts of records screened, relevant records found
 and irrelevant records since the last relevant one.
-`exactRunH0` gives the adjusted p of the exact run test,
+`adjustedRunH0` gives the adjusted p of the adjusted criterion,
 which keeps the chance of stopping below the target over all the runs of a screening within 1 − the confidence level.
+`irrelevantRunSpeedup` and `calculateH0Speedup` give the speed-up over random screening
+that the gap test and the full criterion at 1 − the confidence level assume, the second provisionally.
 The calculator pages import the package through `web/buscar`, a link to `../js/src`,
 and the Pages build copies the linked files.
 The package is marked private, so npm refuses to publish it.
@@ -199,7 +207,7 @@ and 1%, 3% or 10% relevant records.
 Each review screens a random sample of 500 records first
 and ranks the rest with a ranking drawn from `calibration/reviews.json` with its weight,
 so the results also vary with ranking quality as it varied in the evaluation.
-The same reviews are stopped with the original and the exact criterion
+The same reviews are stopped with the original and the adjusted criterion
 at recall targets and confidence levels of 90% / 90%, 95% / 95% and 99% / 99%.
 The records saved are the records left unscreened, with the random sample counted as screened.
 The task writes the 5th, 50th and 95th percentiles of the records saved, as a number and as a share of all records,

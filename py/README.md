@@ -29,4 +29,9 @@ pip install "buscarpy[plot]"
 
 Read the full documentation [here](https://buscarpy.readthedocs.io/en/latest/).
 
+`adjusted_run_h0` computes the adjusted criterion,
+and `irrelevant_run_speedup` and `calculate_h0_speedup` give the speed-up over random screening
+that the gap test (`irrelevant_run_h0`) and `calculate_h0` assume, the second provisionally.
+https://pik-ecs.github.io/buscar/adjusted/ explains both.
+
 An R package is available [here](https://buscarr.readthedocs.io/en/latest/)

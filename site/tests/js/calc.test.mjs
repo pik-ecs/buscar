@@ -44,13 +44,13 @@ for (const c of fixtures.cases) {
     const stop = pluginStop(c.N, c.p, roc, c.tau, c.alpha, c.sample);
     assert.equal(stop.index, c.plugin.index, "plug-in grid index");
     close(stop.depth, c.plugin.depth, 1e-9, "plug-in depth");
-    const exact = pluginStop(c.N, c.p, roc, c.tau, c.alpha, c.sample, "exact");
-    assert.equal(exact.index, c.plugin_exact.index, "exact plug-in grid index");
-    close(exact.depth, c.plugin_exact.depth, 1e-9, "exact plug-in depth");
+    const adjusted = pluginStop(c.N, c.p, roc, c.tau, c.alpha, c.sample, "adjusted");
+    assert.equal(adjusted.index, c.plugin_adjusted.index, "adjusted plug-in grid index");
+    close(adjusted.depth, c.plugin_adjusted.depth, 1e-9, "adjusted plug-in depth");
   });
 }
 
-test("simulated criterion and exact test match", () => {
+test("simulated criterion and adjusted criterion match", () => {
   for (const sq of fixtures.sequences) {
     const pos = Int32Array.from(sq.positions);
     sq.checks.forEach((n, i) => {
@@ -58,8 +58,8 @@ test("simulated criterion and exact test match", () => {
     });
     assert.deepEqual(stopPoint(pos, sq.N, sq.tau, sq.alpha, sq.step, sq.sample), sq.stop);
     assert.deepEqual(
-      stopPoint(pos, sq.N, sq.tau, sq.alpha, sq.step, sq.sample, "exact"),
-      sq.stop_exact,
+      stopPoint(pos, sq.N, sq.tau, sq.alpha, sq.step, sq.sample, "adjusted"),
+      sq.stop_adjusted,
     );
   }
 });

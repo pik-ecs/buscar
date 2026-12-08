@@ -5,9 +5,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+  adjustedRunH0,
   calculateH0,
-  exactRunH0,
+  calculateH0Speedup,
   irrelevantRunH0,
+  irrelevantRunSpeedup,
   recallFrontier,
   retrospectiveH0,
 } from "../src/index.mjs";
@@ -59,13 +61,26 @@ for (const s of fixtures.sequences) {
   });
 }
 
-test("irrelevantRunH0 matches buscarpy", () => {
+test("irrelevantRunH0 and adjustedRunH0 match buscarpy", () => {
   for (const c of fixtures.irrelevant_run) {
     close(
       irrelevantRunH0(c.N, c.screened, c.relevant, c.run, c.recall_target),
       c.p,
       JSON.stringify(c),
     );
+    close(
+      adjustedRunH0(c.N, c.screened, c.relevant, c.run, c.recall_target),
+      c.p_adjusted,
+      JSON.stringify(c),
+    );
+  }
+});
+
+test("irrelevantRunSpeedup and calculateH0Speedup match buscarpy", () => {
+  for (const c of fixtures.speedup) {
+    const args = [c.relevant, c.recall_target, c.confidence_level];
+    close(irrelevantRunSpeedup(...args), c.irrelevant_run, JSON.stringify(c));
+    close(calculateH0Speedup(...args), c.calculate_h0, JSON.stringify(c));
   }
 });
 
@@ -82,7 +97,7 @@ test("irrelevantRunH0 is the run's term of calculateH0", () => {
   assert.equal(irrelevantRunH0(500, 100, 10, 0), 1);
 });
 
-test("exactRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
+test("adjustedRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
   for (const [N, screened, relevant, run] of [
     [2000, 1400, 60, 1017],
     [2000, 1000, 95, 700],
@@ -93,14 +108,27 @@ test("exactRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
       const K = Math.floor(relevant / t + 1 - relevant);
       const p = irrelevantRunH0(N, screened, relevant, run, t);
       const msg = `relevant=${relevant} run=${run} target=${t}`;
-      close(exactRunH0(N, screened, relevant, run, t), Math.min(1, p / (1 - p ** (1 / K))), msg);
-      assert.ok(exactRunH0(N, screened, relevant, run, t) >= p, msg);
+      close(adjustedRunH0(N, screened, relevant, run, t), Math.min(1, p / (1 - p ** (1 / K))), msg);
+      assert.ok(adjustedRunH0(N, screened, relevant, run, t) >= p, msg);
     }
   }
-  assert.equal(exactRunH0(500, 100, 10, 0), 1);
-  assert.equal(exactRunH0(100, 99, 10, 0, 0.5), 0);
+  assert.equal(adjustedRunH0(500, 100, 10, 0), 1);
+  assert.equal(adjustedRunH0(100, 99, 10, 0, 0.5), 0);
   // The README's example: 4 relevant records missed under h0.
-  close(exactRunH0(2000, 1400, 60, 1017, 0.95), 0.029923457956381, "README example");
+  close(adjustedRunH0(2000, 1400, 60, 1017, 0.95), 0.029923457956381, "README example");
+});
+
+test("irrelevantRunSpeedup turns alpha into the adjusted criterion's threshold", () => {
+  // With p = alpha^(1/speedup), the adjusted p equals alpha.
+  for (const [relevant, t] of [
+    [60, 0.95],
+    [95, 0.95],
+    [400, 0.9],
+  ]) {
+    const K = Math.floor(relevant / t + 1 - relevant);
+    const p = 0.05 ** irrelevantRunSpeedup(relevant, t, 0.95);
+    close(p / (1 - p ** (1 / K)), 0.05, `relevant=${relevant} target=${t}`);
+  }
 });
 
 test("labels may be booleans or a typed array", () => {
@@ -120,6 +148,8 @@ test("invalid arguments throw", () => {
   assert.throws(() => retrospectiveH0([1, 0], 10, 0.95, 1, 0), RangeError);
   assert.throws(() => irrelevantRunH0(100, 50, 10, 41), RangeError);
   assert.throws(() => irrelevantRunH0(100, 101, 10, 5), RangeError);
-  assert.throws(() => exactRunH0(100, 50, 10, 41), RangeError);
-  assert.throws(() => exactRunH0(100, 50, 10, 5, 0), RangeError);
+  assert.throws(() => adjustedRunH0(100, 50, 10, 41), RangeError);
+  assert.throws(() => adjustedRunH0(100, 50, 10, 5, 0), RangeError);
+  assert.throws(() => irrelevantRunSpeedup(-1), RangeError);
+  assert.throws(() => irrelevantRunSpeedup(10, 0.95, 1), RangeError);
 });

@@ -7,10 +7,11 @@ holds buscarpy's current values.
 
 Label sequences are written as strings of 0s and 1s in screening order.
 
-The irrelevant-run cases are computed as
+The irrelevant-run cases give p as
 `calculate_h0([1] * relevant + [0] * run, N - screened + relevant + run)`,
-which equals the test of the run of irrelevant records for `run >= 1`:
+which equals `irrelevant_run_h0` for `run >= 1`:
 the urn holding the run is the one with the lowest p in that sequence.
+They also give the adjusted p of `adjusted_run_h0`.
 """
 
 from __future__ import annotations
@@ -53,6 +54,10 @@ GENERATED: dict[str, tuple[dict[str, Any], list[int]]] = {
         [500, 2000, 5000],
     ),
 }
+
+# Relevant documents found, and recall target and confidence level, of the speed-ups
+SPEEDUP_RELEVANT = [0, 1, 19, 20, 95, 100, 500, 2000]
+SPEEDUP_SETTINGS = [(0.95, 0.95), (0.9, 0.9), (0.99, 0.99), (0.8, 0.95)]
 
 # Recall target and confidence level of the retrospective series
 RETROSPECTIVE = [(0.95, 0.95), (0.8, 0.9)]
@@ -140,10 +145,22 @@ def build() -> dict:
             "p": buscarpy.calculate_h0(
                 [1] * relevant + [0] * run, N - screened + relevant + run, t
             ),
+            "p_adjusted": buscarpy.adjusted_run_h0(N, screened, relevant, run, t),
         }
         for N, screened, relevant, run, t in IRRELEVANT_RUNS
     ]
-    return {"sequences": sequences, "irrelevant_run": runs}
+    speedups = [
+        {
+            "relevant": relevant,
+            "recall_target": t,
+            "confidence_level": c,
+            "irrelevant_run": buscarpy.irrelevant_run_speedup(relevant, t, c),
+            "calculate_h0": buscarpy.calculate_h0_speedup(relevant, t, c),
+        }
+        for t, c in SPEEDUP_SETTINGS
+        for relevant in SPEEDUP_RELEVANT
+    ]
+    return {"sequences": sequences, "irrelevant_run": runs, "speedup": speedups}
 
 
 if __name__ == "__main__":

@@ -3,10 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { exactRunH0, irrelevantRunH0 } from "../../../js/src/index.mjs";
+import { adjustedRunH0, irrelevantRunH0, irrelevantRunSpeedup } from "../../../js/src/index.mjs";
 import {
   adjustmentSentence,
   alphaOf,
+  conditionSentence,
   curveStart,
   furtherRecords,
   methodsSentence,
@@ -16,6 +17,8 @@ import {
   pText,
   pValue,
   runTest,
+  speedup,
+  speedupText,
   urnSentence,
   validate,
   verdictSentence,
@@ -142,62 +145,81 @@ test("pCurve rises with the recall target and ends at 100%", () => {
   assert.equal(c.find(([t]) => t === 95)[1], runTest(old).p);
 });
 
-test("the exact test adjusts p and keeps alpha", () => {
+test("the adjusted criterion adjusts p and keeps alpha", () => {
   const original = runTest(old);
-  const exact = runTest(old, "exact");
-  assert.equal(exact.raw, original.p);
-  assert.equal(exact.p, exactRunH0(2000, 1000, 95, 100, 0.95));
-  assert.equal(exact.alpha, 0.05);
+  const adjusted = runTest(old, "adjusted");
+  assert.equal(adjusted.raw, original.p);
+  assert.equal(adjusted.p, adjustedRunH0(2000, 1000, 95, 100, 0.95));
+  assert.equal(adjusted.alpha, 0.05);
   // A run whose p is below alpha and whose adjusted p is not stops only under the original test.
   const between = { ...old, run: 700 };
-  assert.ok(runTest(between).p < 0.05 && runTest(between, "exact").p >= 0.05);
+  assert.ok(runTest(between).p < 0.05 && runTest(between, "adjusted").p >= 0.05);
   assert.equal(runTest(between).stop, true);
-  assert.equal(runTest(between, "exact").stop, false);
+  assert.equal(runTest(between, "adjusted").stop, false);
 });
 
-test("furtherRecords under the exact test brings the adjusted p below alpha", () => {
+test("furtherRecords under the adjusted criterion brings the adjusted p below alpha", () => {
   for (const v of [old, { ...old, relevant: 20, run: 0 }, { ...old, N: 50000, conf: 99 }]) {
-    const x = furtherRecords(v, "exact");
+    const x = furtherRecords(v, "adjusted");
     const alpha = alphaOf(v.conf);
-    const p = (n) => exactRunH0(v.N, v.screened + n, v.relevant, v.run + n, v.tau / 100);
+    const p = (n) => adjustedRunH0(v.N, v.screened + n, v.relevant, v.run + n, v.tau / 100);
     assert.ok(p(x) < alpha);
     assert.ok(p(x - 1) >= alpha);
     assert.ok(x > furtherRecords(v));
   }
 });
 
-test("the exact sentences name the adjusted p", () => {
+test("the adjusted criterion's sentences name the adjusted p", () => {
   assert.match(
-    verdictSentence(old, "exact"),
+    verdictSentence(old, "adjusted"),
     /^Screening should continue\. With adjusted p = 1, not below 0\.05/,
   );
   assert.match(
-    methodsSentence(old, "exact"),
+    methodsSentence(old, "adjusted"),
     /we adjusted p to p \/ \(1 − p\^\(1\/6\)\), capped at 1/,
   );
-  assert.match(methodsSentence(old, "exact"), /for the 6 relevant records missed/);
-  assert.match(methodsSentence(old, "exact"), /With adjusted p = /);
-  assert.doesNotMatch(methodsSentence(old), /exact|adjusted/);
+  assert.match(methodsSentence(old, "adjusted"), /for the 6 relevant records missed/);
+  assert.match(methodsSentence(old, "adjusted"), /With adjusted p = /);
+  assert.doesNotMatch(methodsSentence(old), /adjusted/);
   assert.doesNotMatch(methodsSentence(old), /calculator/);
   const source = { version: "0.1.0", url: "https://example.org/buscar/0.1.0/check/#N=2000" };
   assert.match(
     methodsSentence(old, "original", source),
-    /95%\. We computed p with version 0\.1\.0 of the buscar calculator \(https:\/\/example\.org\/buscar\/0\.1\.0\/check\/#N=2000\)\.$/,
+    /screened\. We computed p with version 0\.1\.0 of the buscar calculator \(https:\/\/example\.org\/buscar\/0\.1\.0\/check\/#N=2000\)\.$/,
   );
   assert.match(
-    methodsSentence(old, "exact", source),
+    methodsSentence(old, "adjusted", source),
     /We computed adjusted p with version 0\.1\.0/,
   );
   assert.match(adjustmentSentence(old), /p \/ \(1 − p\^\(1\/6\)\)/);
   assert.match(adjustmentSentence(old), /turns p = 0\.564 into adjusted p = /);
 });
 
-test("pCurve gives the exact criterion's adjusted p, which rises with the target", () => {
+test("the original criterion assumes the gap test's speed-up, the adjusted one 1", () => {
+  assert.equal(speedup(old), irrelevantRunSpeedup(95, 0.95, 0.95));
+  assert.equal(speedupText(speedup(old)), "1.26×");
+  assert.equal(speedup(old, "adjusted"), 1);
+  assert.equal(speedupText(1), "1.00×");
+  assert.equal(
+    conditionSentence(old),
+    "The test stops below the target recall with a chance of at most 0.05 " +
+      "if, until 95% recall is reached, each record screened is at least 1.26 times as likely " +
+      "to be relevant as a record drawn at random from those not yet screened.",
+  );
+  assert.match(conditionSentence(old, "adjusted"), /is at least as likely to be relevant/);
+  assert.match(
+    methodsSentence(old),
+    /95%\. The test stops .* if, until 95% recall was reached, each record screened was at least 1\.26 times as likely/,
+  );
+  assert.match(methodsSentence(old, "adjusted"), /each record screened was at least as likely/);
+});
+
+test("pCurve gives the adjusted criterion's adjusted p, which rises with the target", () => {
   const original = pCurve(old, 80);
-  const exact = pCurve(old, 80, "exact");
-  exact.forEach(([t, q], i) => {
-    assert.equal(q, exactRunH0(2000, 1000, 95, 100, t / 100));
+  const adjusted = pCurve(old, 80, "adjusted");
+  adjusted.forEach(([t, q], i) => {
+    assert.equal(q, adjustedRunH0(2000, 1000, 95, 100, t / 100));
     assert.ok(q >= original[i][1], `t=${t}`);
-    if (i > 0) assert.ok(q >= exact[i - 1][1], `t=${t}`);
+    if (i > 0) assert.ok(q >= adjusted[i - 1][1], `t=${t}`);
   });
 });
