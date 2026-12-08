@@ -1,8 +1,10 @@
+import math
 import warnings
 from importlib.metadata import version as _version
 
 import numpy as np
 from numpy.typing import ArrayLike
+from scipy.optimize import brentq
 from scipy.stats import hypergeom, nchypergeom_wallenius
 
 Array = np.ndarray[tuple[int], np.dtype[np.int8]]
@@ -272,3 +274,135 @@ def retrospective_h0(
 
             plot_retrospective_h0(labels, result)
     return result
+
+
+CALCULATE_H0_MULTIPLIER = 1.14
+"""Multiplier on `irrelevant_run_speedup` for the speed-up `calculate_h0` assumes.
+
+Provisional: the largest value computed for target recalls and confidence levels
+of 90%, 95% and 99%, in reviews with up to 300 relevant records.
+"""
+
+
+def _missed_under_h0(relevant: int, recall_target: float) -> int:
+    """Fewest relevant documents left unfound that would put recall below the target."""
+    return math.floor(relevant / recall_target + 1 - relevant)
+
+
+def _check_counts(N: int, screened: int, relevant: int, run: int) -> None:
+    for name, value, low, high in (
+        ("N", N, 1, math.inf),
+        ("screened", screened, 0, N),
+        ("relevant", relevant, 0, screened),
+        ("run", run, 0, screened - relevant),
+    ):
+        if int(value) != value or not low <= value <= high:
+            raise ValueError(
+                f"{name} must be an integer from {low} to {high}; got {value}"
+            )
+
+
+def _check_share(name: str, value: float, upper_included: bool) -> None:
+    if not (0 < value < 1 or (upper_included and value == 1)):
+        bound = "]" if upper_included else ")"
+        raise ValueError(f"{name} must be in (0, 1{bound}; got {value}")
+
+
+def irrelevant_run_h0(
+    N: int, screened: int, relevant: int, run: int, recall_target: float = 0.95
+) -> float:
+    """
+    Calculates p for h0 with the gap test, from the run of irrelevant documents
+    screened since the last relevant one.
+
+    The run is tested as a sample drawn from itself and the unscreened documents,
+    as in the buscar web calculator. It is the term of `calculate_h0` for the urn
+    holding the run, so its p is never below that of `calculate_h0`.
+
+    :param N: The total number of documents, including those not yet screened.
+    :param screened: The number of documents screened so far.
+    :param relevant: The number of relevant documents found so far.
+    :param run: The number of irrelevant documents screened since the last
+        relevant one.
+    :param recall_target: The proportion of relevant documents to be found.
+    :return: p, which is 0 when too few documents are unscreened or in the run
+        to hold the relevant documents h0 says were missed.
+    """
+    _check_share("recall_target", recall_target, upper_included=True)
+    _check_counts(N, screened, relevant, run)
+    k_hat = _missed_under_h0(relevant, recall_target)
+    population = N - screened + run
+    if k_hat > population:
+        return 0.0
+    return float(hypergeom.cdf(0, population, k_hat, run))
+
+
+def adjusted_run_h0(
+    N: int, screened: int, relevant: int, run: int, recall_target: float = 0.95
+) -> float:
+    """
+    Calculates the adjusted criterion's p, p / (1 - p^(1/K)) capped at 1, with p
+    from `irrelevant_run_h0` and K the relevant documents missed under h0.
+
+    Screening can stop once it is below 1 - the confidence level; the page at
+    https://pik-ecs.github.io/buscar/adjusted/ explains the adjustment and the
+    condition it needs.
+    Takes the arguments of `irrelevant_run_h0`.
+    """
+    p = irrelevant_run_h0(N, screened, relevant, run, recall_target)
+    if p in (0.0, 1.0):
+        return p
+    k_hat = _missed_under_h0(relevant, recall_target)
+    return min(1.0, p / -math.expm1(math.log(p) / k_hat))
+
+
+def _adjusted_threshold(k_hat: int, alpha: float) -> float:
+    """The p at which `adjusted_run_h0` is alpha: a in a = alpha (1 - a^(1/K))."""
+    return brentq(
+        lambda a: a - alpha * (1 - a ** (1 / k_hat)),
+        1e-300,
+        alpha,
+        xtol=1e-300,
+        rtol=1e-15,
+    )
+
+
+def irrelevant_run_speedup(
+    relevant: int, recall_target: float = 0.95, confidence_level: float = 0.95
+) -> float:
+    """
+    Calculates the speed-up over random screening that `irrelevant_run_h0`,
+    tested at 1 - `confidence_level`, assumes after `relevant` relevant documents
+    have been found.
+
+    The test keeps its confidence level if, until the target is reached, each
+    document screened is at least this many times as likely to be relevant as a
+    document drawn at random from those not yet screened.
+    https://pik-ecs.github.io/buscar/adjusted/ explains the speed-up.
+
+    :param relevant: The number of relevant documents found so far.
+    :param recall_target: The proportion of relevant documents to be found.
+    :param confidence_level: The confidence level of the test.
+    :return: The speed-up, at least 1.
+    """
+    _check_share("recall_target", recall_target, upper_included=True)
+    _check_share("confidence_level", confidence_level, upper_included=False)
+    if int(relevant) != relevant or relevant < 0:
+        raise ValueError(f"relevant must be a non-negative integer; got {relevant}")
+    alpha = round(1 - confidence_level, 10)
+    a = _adjusted_threshold(_missed_under_h0(relevant, recall_target), alpha)
+    return max(1.0, math.log(a) / math.log(alpha))
+
+
+def calculate_h0_speedup(
+    relevant: int, recall_target: float = 0.95, confidence_level: float = 0.95
+) -> float:
+    """
+    Calculates the speed-up over random screening that `calculate_h0` assumes,
+    provisionally `irrelevant_run_speedup` times `CALCULATE_H0_MULTIPLIER`.
+
+    Takes the arguments of `irrelevant_run_speedup`.
+    """
+    return CALCULATE_H0_MULTIPLIER * irrelevant_run_speedup(
+        relevant, recall_target, confidence_level
+    )

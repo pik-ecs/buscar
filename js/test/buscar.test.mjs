@@ -6,7 +6,6 @@ import { test } from "node:test";
 
 import {
   adjustedRunH0,
-  CALCULATE_H0_MULTIPLIER,
   calculateH0,
   calculateH0Speedup,
   irrelevantRunH0,
@@ -62,13 +61,26 @@ for (const s of fixtures.sequences) {
   });
 }
 
-test("irrelevantRunH0 matches buscarpy", () => {
+test("irrelevantRunH0 and adjustedRunH0 match buscarpy", () => {
   for (const c of fixtures.irrelevant_run) {
     close(
       irrelevantRunH0(c.N, c.screened, c.relevant, c.run, c.recall_target),
       c.p,
       JSON.stringify(c),
     );
+    close(
+      adjustedRunH0(c.N, c.screened, c.relevant, c.run, c.recall_target),
+      c.p_adjusted,
+      JSON.stringify(c),
+    );
+  }
+});
+
+test("irrelevantRunSpeedup and calculateH0Speedup match buscarpy", () => {
+  for (const c of fixtures.speedup) {
+    const args = [c.relevant, c.recall_target, c.confidence_level];
+    close(irrelevantRunSpeedup(...args), c.irrelevant_run, JSON.stringify(c));
+    close(calculateH0Speedup(...args), c.calculate_h0, JSON.stringify(c));
   }
 });
 
@@ -104,45 +116,6 @@ test("adjustedRunH0 adjusts p to p / (1 - p^(1/K)), capped at 1", () => {
   assert.equal(adjustedRunH0(100, 99, 10, 0, 0.5), 0);
   // The README's example: 4 relevant records missed under h0.
   close(adjustedRunH0(2000, 1400, 60, 1017, 0.95), 0.029923457956381, "README example");
-});
-
-// ln a(K) / ln alpha from research/erratum (scipy's brentq for a(K)), by setting and relevant records found.
-const SPEEDUPS = {
-  0.95: {
-    0: 1.0162865569130282,
-    20: 1.0744871473609634,
-    100: 1.2551458397175077,
-    500: 1.6052314798290674,
-    2000: 1.9728848277488007,
-  },
-  0.9: {
-    0: 1.0413926851582251,
-    20: 1.2168132685997357,
-    100: 1.582007745495255,
-    500: 2.0852912613981083,
-    2000: 2.5802069988736247,
-  },
-  0.99: {
-    0: 1.0021606868913215,
-    20: 1.0021606868913215,
-    100: 1.021705686457112,
-    500: 1.1195828288398806,
-    2000: 1.3023882769617958,
-  },
-};
-
-test("irrelevantRunSpeedup matches the erratum's values", () => {
-  for (const [level, byRelevant] of Object.entries(SPEEDUPS)) {
-    for (const [relevant, speedup] of Object.entries(byRelevant)) {
-      const msg = `level=${level} relevant=${relevant}`;
-      close(irrelevantRunSpeedup(Number(relevant), Number(level), Number(level)), speedup, msg);
-      close(
-        calculateH0Speedup(Number(relevant), Number(level), Number(level)),
-        CALCULATE_H0_MULTIPLIER * speedup,
-        msg,
-      );
-    }
-  }
 });
 
 test("irrelevantRunSpeedup turns alpha into the adjusted criterion's threshold", () => {

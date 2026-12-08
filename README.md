@@ -55,7 +55,7 @@ and each package releases patch versions on its own.
 | 0.1 | The original criterion (Callaghan and Müller-Hansen 2020). The JS package and the site also offer the adjusted criterion and the speed-up over random screening that the original assumes, as early work. |
 | 0.2 | The original and the adjusted criterion in every package (planned). |
 
-`spec/conformance.json` holds buscarpy's values for a set of label sequences and runs of irrelevant records.
+`spec/conformance.json` holds buscarpy's values for a set of label sequences, runs of irrelevant records and speed-ups.
 `mise run conformance` writes it with `py/tests/make_conformance.py`,
 buscarpy's tests check that it is current, and the JS package's tests compare their values with it.
 buscarR's tests read a copy in `r/tests/testthat/`, which the conformance task writes and CI compares with the original,

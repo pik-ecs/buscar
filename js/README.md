@@ -55,10 +55,10 @@ recallFrontier(labels, 2000); // { recallTarget: [0.99, 0.985, ...], p: [...] }
 | `calculateH0(labels, N, recallTarget = 0.95, bias = 1)` | `calculate_h0` | p |
 | `recallFrontier(labels, N, bias = 1)` | `recall_frontier` | `{ recallTarget, p }` |
 | `retrospectiveH0(labels, N, recallTarget = 0.95, bias = 1, batchSize = 1000, confidenceLevel = 0.95)` | `retrospective_h0` | `{ batchSizes, p }` |
-| `irrelevantRunH0(N, screened, relevant, run, recallTarget = 0.95)` | none | p |
-| `adjustedRunH0(N, screened, relevant, run, recallTarget = 0.95)` | none | adjusted p |
-| `irrelevantRunSpeedup(relevant, recallTarget = 0.95, confidenceLevel = 0.95)` | none | speed-up |
-| `calculateH0Speedup(relevant, recallTarget = 0.95, confidenceLevel = 0.95)` | none | speed-up |
+| `irrelevantRunH0(N, screened, relevant, run, recallTarget = 0.95)` | `irrelevant_run_h0` | p |
+| `adjustedRunH0(N, screened, relevant, run, recallTarget = 0.95)` | `adjusted_run_h0` | adjusted p |
+| `irrelevantRunSpeedup(relevant, recallTarget = 0.95, confidenceLevel = 0.95)` | `irrelevant_run_speedup` | speed-up |
+| `calculateH0Speedup(relevant, recallTarget = 0.95, confidenceLevel = 0.95)` | `calculate_h0_speedup` | speed-up |
 
 `labels` is an array or typed array of 0s and 1s, or of booleans, in screening order.
 `N` is the number of records to be screened in total, including those not yet screened.
