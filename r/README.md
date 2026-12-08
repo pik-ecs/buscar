@@ -25,14 +25,19 @@ of the criteria, including theory and evaluations.
 
 ## Installation
 
-<div class=".pkgdown-devel">
+buscarR is installed from GitHub with [pak](https://pak.r-lib.org/),
+which `install.packages("pak")` installs. The latest release is
+installed with
 
 ``` r
-# Install development version from GitHub
-devtools::install_github("pik-ecs/buscar", subdir = "r")
+pak::pak("pik-ecs/buscar/r@buscarR-v0.1.1")
 ```
 
-</div>
+and the development version, from the main branch, with
+
+``` r
+pak::pak("pik-ecs/buscar/r")
+```
 
 ## Usage
 

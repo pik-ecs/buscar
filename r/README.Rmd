@@ -22,12 +22,18 @@ or check out the original [paper](https://doi.org/10.21203/rs.2.18218/v2) for a 
 
 ## Installation
 
-::: .pkgdown-devel
+buscarR is installed from GitHub with [pak](https://pak.r-lib.org/), which `install.packages("pak")` installs.
+The latest release is installed with
+
 ```{r, eval = FALSE}
-# Install development version from GitHub
-devtools::install_github("pik-ecs/buscar", subdir = "r")
+pak::pak("pik-ecs/buscar/r@buscarR-v0.1.1")
 ```
-:::
+
+and the development version, from the main branch, with
+
+```{r, eval = FALSE}
+pak::pak("pik-ecs/buscar/r")
+```
 
 ## Usage
 
