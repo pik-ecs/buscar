@@ -40,7 +40,7 @@ irrelevantRunH0(2000, 1400, 60, 1017, 0.95); // 0.0188
 adjustedRunH0(2000, 1400, 60, 1017, 0.95); // 0.0299, below 0.05, so screening can stop
 
 // Speed-up over random screening that each test at 95% confidence assumes
-// after 60 relevant records have been found (provisional).
+// after 60 relevant records have been found; the second is provisional.
 irrelevantRunSpeedup(60, 0.95, 0.95); // 1.18
 calculateH0Speedup(60, 0.95, 0.95); // 1.34
 
@@ -85,8 +85,8 @@ as a record drawn at random from those not yet screened.
 That speed-up is ln a(K) / ln α, at least 1, where a(K) solves a = α(1 − a^(1/K)) and is the threshold of the adjusted criterion on the unadjusted p.
 It rises with the relevant records found, because K does.
 `calculateH0Speedup` is the same factor times `CALCULATE_H0_MULTIPLIER`, 1.14, for the full criterion of `calculateH0`.
-Both are provisional: the argument behind them has not yet been checked independently,
-and the multiplier is the largest value computed for target recalls and confidence levels of 90%, 95% and 99%, with up to 300 relevant records.
+`irrelevantRunSpeedup` follows from a proof for every review size and schedule of checks.
+`calculateH0Speedup` is provisional: the multiplier is the largest value computed for target recalls and confidence levels of 90%, 95% and 99%, with up to 300 relevant records.
 
 A `bias` other than 1 throws a `RangeError`.
 buscarpy computes those values with the Wallenius noncentral hypergeometric distribution,

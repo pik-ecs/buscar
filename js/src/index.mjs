@@ -269,7 +269,7 @@ function adjustedThreshold(K, alpha) {
 
 /**
  * Speed-up over random screening that `irrelevantRunH0`, tested at 1 - `confidenceLevel`,
- * assumes after `relevant` relevant records have been found. Provisional.
+ * assumes after `relevant` relevant records have been found.
  *
  * The test stops below the recall target with a chance of at most 1 - the confidence level
  * if, until the target is reached, each record screened is at least this many times as

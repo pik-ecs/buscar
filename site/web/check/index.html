@@ -58,8 +58,8 @@
       if, until the target is reached, each record screened is more likely to be relevant
       than a record drawn at random from those not yet screened,
       by a factor that rises with the relevant records found.
-      The page gives this speed-up over random screening,
-      which is provisional, since the argument behind it has not yet been checked independently.
+      The page gives this speed-up over random screening.
+      <a href="../adjusted/#speed-up">What the original criterion assumes</a>
     </p>
     <p class="caveat" data-test="adjusted" hidden>
       Each relevant record found starts a new run of irrelevant records,
@@ -67,7 +67,7 @@
       The adjusted criterion raises p to account for all of these chances,
       so over a whole screening it stops below the target with a chance of at most 1&nbsp;−&nbsp;the confidence level,
       provided each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
-      <a href="../exact/">Adjusted criterion</a>
+      <a href="../adjusted/">Adjusted criterion</a>
     </p>
   </div>
 </div>
@@ -192,12 +192,12 @@
     The original criterion keeps its confidence level over all of these chances
     if, until the target is reached, each record screened is at least a given number of times as likely to be relevant
     as a record drawn at random from those not yet screened.
-    This speed-up over random screening is ln&nbsp;<i>a</i>(<i>K</i>)&nbsp;/&nbsp;ln&nbsp;<i>α</i>,
+    This speed-up over random screening is ln&nbsp;<i>t</i>&nbsp;/&nbsp;ln&nbsp;<i>α</i>,
     where <i>α</i> is 1&nbsp;−&nbsp;the confidence level, <i>K</i> the number of relevant records missed under the null hypothesis,
-    and <i>a</i>(<i>K</i>) the value of p at which the adjusted p equals <i>α</i>.
+    and <i>t</i> the value of p at which the adjusted p equals <i>α</i>, which falls as <i>K</i> grows.
     <i>K</i> grows with the relevant records found, and so does the speed-up:
     at a 95% target and 95% confidence it is 1.07 after 20 relevant records, 1.26 after 100 and 1.61 after 500.
-    The speed-up is provisional, since the argument behind it has not yet been checked independently.
+    <a href="../adjusted/#speed-up">What the original criterion assumes</a>
   </p>
   <p class="caveat">
     The adjusted criterion raises p to account for these chances:
@@ -350,11 +350,10 @@ function render(v) {
   text("speedup-value", speedupText(speedup(v, test)));
   text("speedup-sub", adjusted
     ? "over random screening, for any number of relevant records found"
-    : `over random screening, after ${fmt(v.relevant)} relevant record${v.relevant === 1 ? "" : "s"} found; provisional`);
+    : `over random screening, after ${fmt(v.relevant)} relevant record${v.relevant === 1 ? "" : "s"} found`);
   setVerdict(stop ? "ok" : "keep", stop ? "tick" : "arrow", verdictSentence(v, test));
   text("urn", adjusted ? `${urnSentence(v)} ${adjustmentSentence(v)}` : urnSentence(v));
-  text("condition", conditionSentence(v, test) +
-    (adjusted ? "" : " This speed-up over random screening is provisional."));
+  text("condition", conditionSentence(v, test));
   text("methods-text", methodsSentence(v, test, source()));
   drawn = v;
   drawCurve();

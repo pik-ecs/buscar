@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adjusted criterion · buscar</title>
+<meta name="description" content="Why the original buscar criterion can stop below the target recall too often, how the adjusted criterion corrects it, and the speed-up over random screening that a stop with the original criterion assumes.">
+<link rel="stylesheet" href="../site.css">
+<script type="module">import { showVersions } from "../versions.mjs"; showVersions();</script>
+<style>
+  main { max-width: 720px; }
+  .notice { background: var(--stop-tint); box-shadow: inset 4px 0 var(--stop); border-radius: 8px; padding: 0.7rem 1.1rem; margin: 0 0 1.5rem; }
+  .notice p { margin: 0; }
+  .formula { font-size: 1.1rem; margin: 0.8rem 0 0.8rem 1.5rem; }
+  .cite { font-size: 0.9rem; color: var(--muted); margin: 0.4rem 0 0; }
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Site">
+  <a class="wordmark" href="../">buscar</a>
+  <a href="../check/" data-page="check">Calculator</a>
+  <a href="../plan/" data-page="plan">Stopping simulations</a>
+  <a href="../drivers/" data-page="drivers">What drives work savings?</a>
+  <a href="../game/" data-page="game">Stopping by judgement</a>
+</nav>
+<main>
+<h1>Adjusted criterion</h1>
+<p class="lead">
+  The original buscar criterion can stop below the target recall more often than its confidence level allows.
+  This page explains why, how the adjusted criterion corrects it,
+  and what a stop with the original criterion assumes about the ranking.
+</p>
+<div class="notice" role="note">
+  <p>
+    <strong>Early work, December 2026.</strong>
+    The arguments behind these results have not yet been checked independently.
+  </p>
+</div>
+
+<h2>Why the original criterion stops too often</h2>
+<p>
+  buscar stops screening once it can reject the null hypothesis that recall is below the target.
+  At a 95% confidence level, a review should then stop below the target in at most 5% of cases.
+  Each single test keeps to this limit, but a review runs many tests, for two reasons.
+</p>
+<p>
+  First, the gap test, which the calculator uses, tests the run of irrelevant records since the last relevant one.
+  Each relevant record found ends one run and starts the next,
+  so a review below its target passes through one run for every relevant record it finds,
+  and each run is a further chance to stop by mistake.
+  Second, the full criterion of buscarpy and buscarR tests many stretches of the most recently screened records at once
+  and stops on the smallest p, which adds further chances.
+</p>
+<p>
+  Callaghan &amp; Müller-Hansen (2020) stated that the criterion is conservative whenever the ranking is no worse than random.
+  On random orders, however, the chances add up.
+  At a 95% target and 95% confidence, checked after every record,
+  the gap test stopped below the target in 18% of random orders with 199 relevant records and in 52% with 999,
+  and the full criterion in 23% and 59%.
+</p>
+
+<h2>How the adjusted criterion corrects it</h2>
+<p>
+  The adjusted criterion uses the gap test and raises its p to cover every run below the target:
+</p>
+<p class="formula">adjusted p = p / (1 − p<sup>1/<i>K</i></sup>)</p>
+<p>
+  <i>K</i> is the number of relevant records that the null hypothesis takes to be still missing;
+  after 95 relevant records at a 95% target, <i>K</i> is 6.
+  A run that starts further below the target is less likely to grow as long,
+  and the adjusted p is the sum of these shrinking chances over all the runs.
+  Screening stops once the adjusted p is below 1 − the confidence level.
+  The same geometric bound is used in run-based stopping rules for sequential sampling
+  (Darling &amp; Robbins 1967; Marcus &amp; Blumenthal 1974).
+</p>
+<p>
+  The chance of stopping below the target over a whole review is then at most 1 − the confidence level,
+  however often the test is applied,
+  provided each record screened is at least as likely to be relevant as a record drawn at random from those not yet screened.
+  Random order meets this condition, and so does any ranking under which relevant records do not become more common further down the order.
+  The correction costs records:
+  after about 100 relevant records at a 95% target and 95% confidence,
+  the run of irrelevant records must cover about 47% of the records left, where the original criterion needs 39%.
+  <a href="../check/#test=adjusted">The calculator</a> applies the adjusted criterion when it is chosen above its inputs.
+</p>
+
+<h2 id="speed-up">What a stop with the original criterion assumes</h2>
+<p>
+  A stop with the original criterion remains valid under a stronger condition on the ranking.
+  A ranking that finds relevant records faster than random screening makes long runs of irrelevant records rarer while relevant records are still missing,
+  which offsets the extra chances to stop.
+  The original criterion keeps its confidence level if, until the target is reached,
+  each record screened is at least <i>s</i> times as likely to be relevant as a record drawn at random from those not yet screened.
+  <i>s</i> is the speed-up over random screening that the stop assumes,
+  and the calculator and the simulation pages report it for every stop with the original criterion.
+</p>
+<p>
+  For the gap test, <i>s</i> is exact: it follows from a proof that covers every review size and every schedule of checks.
+  It is the speed-up at which testing p at 1 − the confidence level gives the same guarantee as the adjusted criterion,
+</p>
+<p class="formula"><i>s</i> = ln <i>t</i> / ln <i>α</i></p>
+<p>
+  where <i>α</i> is 1 − the confidence level and <i>t</i> is the value of p at which the adjusted p equals <i>α</i>.
+  <i>s</i> grows with the relevant records found, because more runs lie below the target:
+  at a 95% target and 95% confidence it is 1.07 after 20 relevant records, 1.26 after 100 and 1.61 after 500.
+  For the full criterion, <i>s</i> is provisionally 1.14 times the value for the gap test.
+  The factor 1.14 is the largest found at target recalls and confidence levels of 90%, 95% and 99% with up to 300 relevant records,
+  computed exactly for reviews of up to 5,000 records and in the limit of many records beyond.
+</p>
+<p>
+  A single review cannot check the condition, since it concerns records that were never screened.
+  In the 219 screenings of Repke et al. (2026), the rankings found relevant records a median of 8 to 13 times as fast as random screening
+  before reaching 95% recall, well above these values.
+  Rankings that are close to random among the last records, such as records without abstracts or from a subtopic the model has not learned,
+  can fall short of it.
+</p>
+
+<h2>References</h2>
+<p class="cite">
+  Callaghan, M. W. and Müller-Hansen, F. (2020).
+  Statistical stopping criteria for automated screening in systematic reviews.
+  <i>Systematic Reviews</i> 9, 273.
+  <a href="https://doi.org/10.1186/s13643-020-01521-4">https://doi.org/10.1186/s13643-020-01521-4</a>
+</p>
+<p class="cite">
+  Darling, D. A. and Robbins, H. (1967).
+  Finding the size of a finite population.
+  <i>Annals of Mathematical Statistics</i> 38, 1392–1398.
+</p>
+<p class="cite">
+  Marcus, R. and Blumenthal, S. (1974).
+  A sequential screening procedure.
+  <i>Technometrics</i> 16, 229–234.
+  <a href="https://doi.org/10.1080/00401706.1974.10489178">https://doi.org/10.1080/00401706.1974.10489178</a>
+</p>
+<p class="cite">
+  Repke, T., Tinsdeall, F., Danilenko, D., Graziosi, S., Müller-Hansen, F., Schmidt, L., Thomas, J. and van Valkenhoef, G. (2026).
+  Don't stop me now, 'cause I'm having a good time screening:
+  Evaluation of stopping methods for safe use of priority screening in systematic reviews.
+  <i>Cochrane Evidence Synthesis and Methods</i> 4, e70068.
+  <a href="https://doi.org/10.1002/cesm.70068">https://doi.org/10.1002/cesm.70068</a>
+</p>
+</main>
+</body>
+</html>

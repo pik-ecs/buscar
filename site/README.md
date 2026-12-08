@@ -8,7 +8,8 @@ The root README describes the development setup and the hooks.
 
 The site in `web/` is static and has no build step.
 `web/index.html` is the landing page, which links to the four pages below, to the adjusted criterion's page and to buscarpy and buscarR.
-`web/exact/index.html` explains the adjusted criterion, under its earlier name, the exact criterion: its adjusted p, the condition behind its bound and its cost in records saved,
+`web/adjusted/index.html` explains why the original criterion stops below the target too often, how the adjusted criterion corrects it,
+and the speed-up over random screening that a stop with the original criterion assumes,
 and is linked from the note beside the criterion picker on each page.
 The pages share the stylesheet `web/site.css`, with colour tokens for light and dark mode.
 `web/state.mjs` keeps a page's inputs in the URL hash and links the pages in the nav bar,
@@ -28,7 +29,7 @@ The adjusted criterion applies the gap test
 with the adjusted p of `adjustedRunH0` in the buscar package, at 1 − the confidence level.
 With the original criterion, each page also gives the speed-up over random screening that a stop assumes,
 from `irrelevantRunSpeedup` on the check page and from `calculateH0Speedup` on the others;
-both are provisional.
+the second is provisional.
 `state.mjs` keeps the choice in the URL hash as `test` (`original` or `adjusted`),
 carries it to the other pages through the nav bar,
 and shows the elements marked `data-test` for the chosen criterion.
@@ -134,7 +135,7 @@ and irrelevant records since the last relevant one.
 `adjustedRunH0` gives the adjusted p of the adjusted criterion,
 which keeps the chance of stopping below the target over all the runs of a screening within 1 − the confidence level.
 `irrelevantRunSpeedup` and `calculateH0Speedup` give the speed-up over random screening
-that the gap test and the full criterion at 1 − the confidence level assume, provisionally.
+that the gap test and the full criterion at 1 − the confidence level assume, the second provisionally.
 The calculator pages import the package through `web/buscar`, a link to `../js/src`,
 and the Pages build copies the linked files.
 The package is marked private, so npm refuses to publish it.
